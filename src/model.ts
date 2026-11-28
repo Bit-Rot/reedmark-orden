@@ -12,9 +12,10 @@ export const FORMATION_SIZE = 5;
 export const isOrden = (state: { character: string }): boolean => state.character === 'orden';
 export type Kind = 'hit' | 'guard' | 'seep' | 'boost' | 'ward' | 'vulnerable' | 'weak' | 'exert' | 'cantrip' | 'blank' | 'growth' | 'inspired'
   | 'burn' | 'selfBurn' | 'heal' | 'exhaust' | 'burnDamage' | 'burnDouble' | 'afterExhaust'
-  | 'dieBlanks' | 'kitBlanks' | 'frenzyThreshold' | 'frenzySpend' | 'frenzyAll' | SequenceKeyword | PositionKeyword;
+  | 'dieBlanks' | 'kitBlanks' | 'frenzyThreshold' | 'frenzySpend' | 'frenzyAll'
+  | 'petrified' | 'selfDamage' | 'pain' | SequenceKeyword | PositionKeyword;
 /** Kinds that carry no number (they are either present or not). */
-export const FLAG_KINDS: readonly Kind[] = ['exert', 'cantrip', 'blank', 'inspired', 'exhaust', 'burnDamage', 'burnDouble', 'dieBlanks', ...POSITION_KEYWORDS, ...SEQUENCE_KEYWORDS.filter(kind => kind !== 'afterBurn' && kind !== 'firstBurn')];
+export const FLAG_KINDS: readonly Kind[] = ['exert', 'cantrip', 'blank', 'petrified', 'inspired', 'exhaust', 'burnDamage', 'burnDouble', 'dieBlanks', ...POSITION_KEYWORDS, ...SEQUENCE_KEYWORDS.filter(kind => kind !== 'afterBurn' && kind !== 'firstBurn')];
 export type TargetKind = 'enemy' | 'self' | 'die' | 'none' | 'all';
 export type Target = { kind: TargetKind; id?: string };
 
@@ -89,10 +90,22 @@ export interface Roll {
   salvaged: boolean;
 }
 export type Move = 'hit' | 'guard' | 'power' | 'wait';
+export type SlotHazardKind = 'trap' | 'lock' | 'drain' | 'petrifyOnUse' | 'corruptOnUse';
+export type DieHazardKind = 'petrifyDice' | 'corruptDice' | 'pain';
+
+export type HazardSpec =
+  | { kind: SlotHazardKind; value: number; targeting?: 'center' | 'edge' }
+  | { kind: DieHazardKind; value: number; count?: number };
+
+export type SlotHazard = { kind: SlotHazardKind; value: number; position: number };
+export type DieHazard = { kind: DieHazardKind; value: number; dieId: string; faces: Slot[] };
+export type EnemyHazard = SlotHazard | DieHazard;
+export type FaceHazard = { kind: 'petrified' } | { kind: 'corrupted'; value: number };
 export interface Intent {
   owner: string;
   move: Move;
   value: number;
+  hazard?: EnemyHazard;
 }
 export interface EnemyDefinition {
   id: string;
@@ -111,7 +124,7 @@ export interface Enemy extends EnemyDefinition {
   /** Stacks: -50% damage dealt while above 0, lose 1 at the end of the enemy turn. */
   weak: number;
 }
-export type IntentFace = readonly [Move, number];
+export type IntentFace = readonly [Move, number, HazardSpec?];
 export interface IntentDie {
   owner: number;
   faces: readonly IntentFace[];
@@ -137,10 +150,14 @@ export interface RelicTurn {
 }
 export interface Placement {
   dieId: string;
+  /** A target saved by the previous automatic-resolution rules. */
   targetId?: string;
+  /** Structural face at commitment, used when checking positional neighbors. */
+  shape?: Face;
+  hasted?: boolean;
 }
 export interface Combat {
-  /** Orden's committed row, in resolution order. Empty positions stay empty. */
+  /** The combat row. Positions become fixed when the player commits. */
   formation?: (Placement | null)[];
   turn: number;
   phase: 'roll' | 'play';
@@ -149,6 +166,10 @@ export interface Combat {
   baseRerolls?: number;
   enemies: Enemy[];
   intents: Intent[];
+  /** Physical face effects and whole-die Pain last for the fight. */
+  faceHazards?: Record<string, Partial<Record<Slot, FaceHazard>>>;
+  pain?: Record<string, number>;
+  selfDamageTaken?: boolean;
   rolls: Roll[];
   bag: string[];
   guard: number;
@@ -185,6 +206,8 @@ export interface State {
   map?: CampaignMap;
   variant: Variant;
   character: string;
+  /** Enables manual formation play for returning heroes on the Orden build. */
+  formationRules?: boolean;
   seed: number;
   rng: number;
   combatRng: number;

@@ -1,7 +1,7 @@
 import { ROOMS } from './content.ts';
 import { seededRandom, shuffle } from './campaign-map.ts';
 import type { CampaignMap } from './campaign-map.ts';
-import type { Encounter, EnemyDefinition, IntentDie, IntentFace, Rarity } from './model.ts';
+import type { Encounter, EnemyDefinition, HazardSpec, IntentDie, IntentFace, Rarity } from './model.ts';
 
 const H = (n: number): IntentFace => ['hit', n];
 const G = (n: number): IntentFace => ['guard', n];
@@ -11,6 +11,37 @@ const die = (owner: number, ...faces: [IntentFace, IntentFace, IntentFace, Inten
 
 type Profile = 'swarm' | 'rush' | 'guard' | 'burst' | 'power';
 type Family = readonly [name: string, sprite: string, profile: Profile, hp: number];
+
+type HazardFaces = Readonly<Partial<Record<number, readonly HazardSpec[]>>>;
+
+function withHazardFaces(dice: readonly IntentDie[], hazards: HazardFaces): IntentDie[] {
+  return dice.map((action, index) => {
+    const effects = hazards[index];
+    if (!effects) return action;
+    // Keep the ordinary die face as the fallback for modes without formation hazards.
+    const faces = action.faces.map((face, at): IntentFace => {
+      const hazard = at % 2 ? effects[(at - 1) / 2] : undefined;
+      return hazard ? [face[0], face[1], hazard] : face;
+    });
+    return { ...action, faces };
+  });
+}
+
+const familyHazard: Record<Profile, HazardSpec> = {
+  swarm: { kind: 'trap', value: 1 },
+  rush: { kind: 'drain', value: 1 },
+  guard: { kind: 'lock', value: 0, targeting: 'center' },
+  burst: { kind: 'petrifyOnUse', value: 0 },
+  power: { kind: 'corruptOnUse', value: 1 },
+};
+
+const eliteHazard: Record<Profile, HazardSpec> = {
+  swarm: { kind: 'trap', value: 2, targeting: 'edge' },
+  rush: { kind: 'pain', value: 1 },
+  guard: { kind: 'petrifyDice', value: 0, count: 2 },
+  burst: { kind: 'corruptDice', value: 1, count: 2 },
+  power: { kind: 'pain', value: 1 },
+};
 const gnat: Family = ['Mire Gnat', 'gnat', 'swarm', 14];
 const mudrunner: Family = ['Mudrunner', 'hound', 'rush', 14];
 const warden: Family = ['Reed Warden', 'warden', 'guard', 17];
@@ -35,13 +66,15 @@ function familyDice(profile: Profile, owner: number, tier: number, elite: boolea
     burst: die(owner, H(hit + 3), W, W, H(hit + 2), G(guard), W),
     power: die(owner, P, H(hit), G(guard), H(hit), P, H(hit + 1)),
   }[profile];
-  return [
+  const hazard = familyHazard[profile];
+  const hazards = elite ? [hazard, eliteHazard[profile]] : tier > 0 ? [hazard, hazard] : [hazard];
+  return withHazardFaces([
     strike,
     die(owner, H(hit - 1), W, H(hit - 1), G(guard), H(1), W),
     die(owner, G(guard), W, W, G(guard), W, H(1)),
     profile === 'power' ? die(owner, W, P, W, G(1), W, P) : die(owner, W, H(1), W, G(1), W, W),
     die(owner, W, W, G(1), W, W, G(guard)),
-  ];
+  ], { 2: hazards });
 }
 
 function encounter(id: string, lead: Family, supports: Family | undefined, hp: number, tier: number, rank: 'elite' | 'normal'): Encounter {
@@ -108,15 +141,49 @@ const stormwing: Encounter = {
   ],
 };
 
+function withBossHazards(boss: Encounter, first: HazardFaces, second: HazardFaces): Encounter {
+  return {
+    ...boss,
+    dice: withHazardFaces(boss.dice, first),
+    phaseTwo: withHazardFaces(boss.phaseTwo ?? boss.dice, second),
+  };
+}
+
 export const BOSS_IDS = ['bellroot', 'floodgate-keeper', 'stormwing-matriarch'] as const;
-export const CAMPAIGN_FIGHTS: Record<string, Encounter> = { bellroot: legacy('Bellroot'), [BOSS_IDS[1]]: keeper, [BOSS_IDS[2]]: stormwing };
+export const CAMPAIGN_FIGHTS: Record<string, Encounter> = {
+  bellroot: withBossHazards(legacy('Bellroot'), {
+    3: [{ kind: 'trap', value: 2, targeting: 'edge' }, { kind: 'lock', value: 0, targeting: 'center' }],
+  }, {
+    3: [{ kind: 'drain', value: 2, targeting: 'center' }, { kind: 'petrifyOnUse', value: 0 }],
+    4: [{ kind: 'petrifyDice', value: 0, count: 2 }],
+  }),
+  [BOSS_IDS[1]]: withBossHazards(keeper, {
+    2: [{ kind: 'petrifyDice', value: 0, count: 2 }],
+    4: [{ kind: 'lock', value: 0, targeting: 'center' }, { kind: 'trap', value: 2, targeting: 'edge' }],
+  }, {
+    2: [{ kind: 'petrifyDice', value: 0, count: 2 }, { kind: 'petrifyOnUse', value: 0 }],
+    4: [{ kind: 'drain', value: 2 }, { kind: 'lock', value: 0, targeting: 'center' }],
+  }),
+  [BOSS_IDS[2]]: withBossHazards(stormwing, {
+    3: [{ kind: 'corruptDice', value: 1, count: 2 }, { kind: 'corruptOnUse', value: 1 }],
+    4: [{ kind: 'pain', value: 1 }],
+  }, {
+    3: [{ kind: 'corruptDice', value: 2, count: 2 }, { kind: 'corruptOnUse', value: 2 }],
+    4: [{ kind: 'drain', value: 2 }, { kind: 'pain', value: 1 }],
+  }),
+};
 const opening: string[] = [];
 export const ENCOUNTER_POOLS = normalFamilies.map((families, tier) => {
   const normal = families.flatMap((lead, index) => {
     const id = 'cycle-' + (tier + 1) + '-' + lead[1];
     const old = tier === 0 ? ['Mire Gnats', 'Mudrunner', 'Reed Wardens', 'Mire Brood'][index] : undefined;
     const hp = Math.round(lead[3] * [1, 1.35, 1.7][tier]);
-    CAMPAIGN_FIGHTS[id] = old ? legacy(old) : encounter(id, lead, undefined, hp, tier, 'normal');
+    if (old) {
+      const fight = legacy(old);
+      CAMPAIGN_FIGHTS[id] = { ...fight, dice: withHazardFaces(fight.dice, { 3: [familyHazard[lead[2]]] }) };
+    } else {
+      CAMPAIGN_FIGHTS[id] = encounter(id, lead, undefined, hp, tier, 'normal');
+    }
     CAMPAIGN_FIGHTS[id + '-pair'] = encounter(id + '-pair', lead, families[(index + 1) % families.length], hp + Math.round(3 + tier), tier, 'normal');
     if (tier === 0 && index < 2) opening.push(id);
     return [id, id + '-pair'];
@@ -127,7 +194,10 @@ export const ENCOUNTER_POOLS = normalFamilies.map((families, tier) => {
     return id;
   });
   if (tier === 0) {
-    CAMPAIGN_FIGHTS.kilnback = legacy('Kilnback');
+    const kilnback = legacy('Kilnback');
+    CAMPAIGN_FIGHTS.kilnback = { ...kilnback, dice: withHazardFaces(kilnback.dice, {
+      3: [{ kind: 'trap', value: 2, targeting: 'edge' }, { kind: 'pain', value: 1 }],
+    }) };
     elite.unshift('kilnback');
   }
   return { normal, elite };

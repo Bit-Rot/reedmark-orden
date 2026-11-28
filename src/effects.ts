@@ -74,7 +74,7 @@ export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: s
   },
   haste: {
     name: 'Haste', color: '#91601e', symbol: '>>',
-    description: 'The die in the slot immediately to the right resolves twice. An empty or blank slot stops Haste.',
+    description: 'Play this first. The unspent die immediately to the right resolves twice when you play it.',
   },
   brace: {
     name: 'Brace', color: '#356b9a', symbol: '<>',
@@ -98,7 +98,7 @@ export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: s
   },
   intercept: {
     name: 'Intercept', color: '#356b9a', symbol: '⛨',
-    description: 'Gain +X Block when a living enemy attacks in this slot. Also benefits from the normal matching-slot Block bonus.',
+    description: 'Gain +X Block if a living enemy is targeting this slot with a slot hazard.',
   },
   afterExhaust: {
     name: 'After Exhaust', color: '#806345', symbol: '◌',
@@ -160,6 +160,18 @@ export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: s
     name: 'Blank', color: '#555d69', symbol: '·',
     description: 'Does nothing and cannot be played.',
   },
+  petrified: {
+    name: 'Petrified', color: '#676979', symbol: '▧',
+    description: 'This face is blank for the rest of the fight.',
+  },
+  selfDamage: {
+    name: 'Self Damage', color: '#913d61', symbol: '✸',
+    description: 'A corrupted face triggers as soon as it is rolled. You take the listed damage and the face cannot be played.',
+  },
+  pain: {
+    name: 'Pain', color: '#913d61', symbol: '▲',
+    description: 'Take the listed damage before playing this die. Block can absorb it.',
+  },
   growth: {
     name: 'Growth', color: '#4f8a3a', symbol: '↗',
     description: 'After this face is played, its pips increase by the listed amount for the rest of the fight.',
@@ -198,6 +210,9 @@ const EFFECT_ART: Partial<Record<EffectKey, string>> = {
   inspired: 'face-art/library/star.webp',
   cleave: 'face-art/library/axe.webp',
   blank: 'face-art/library/blank.webp',
+  petrified: 'face-art/library/rock.webp',
+  selfDamage: 'face-art/library/sword_drop.webp',
+  pain: 'face-art/library/thorns.webp',
 };
 
 const artPaths = import.meta.glob('./art/faces/*.webp', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
