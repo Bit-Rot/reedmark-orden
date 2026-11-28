@@ -21,7 +21,7 @@ async function mouseDrag(page: Page, source: Locator, target: Locator) {
   await page.mouse.up();
 }
 
-async function loadBattle(page: Page) {
+async function loadBattle(page: Page, bypass = false) {
   const state = newLinearRun('fixed', 231, 'orden');
   const combat = state.combat!;
   const owner = combat.enemies[0].id;
@@ -30,6 +30,10 @@ async function loadBattle(page: Page) {
   combat.intents[2] = { owner, move: 'wait', value: 0, hazard: { kind: 'lock', value: 0, position: 1 } };
   combat.intents[3] = { owner, move: 'wait', value: 0, hazard: { kind: 'pain', value: 2, dieId: 'd4', faces: [] } };
   for (const roll of combat.rolls) roll.slot = 'left';
+  if (bypass) {
+    combat.rolls[2].slot = 'top';
+    state.dice[2].imprints.top = 'watch-plate';
+  }
   await page.addInitScript(save => {
     if (!localStorage.getItem('reedmark:orden:v1')) localStorage.setItem('reedmark:orden:v1', JSON.stringify(save));
   }, state);
@@ -37,7 +41,7 @@ async function loadBattle(page: Page) {
   await expect(page.locator('[data-world-die]')).toHaveCount(5);
 }
 
-test('dice rearrange before Commit, then a tapped or dragged die plays against an enemy', async ({ page }) => {
+test('Reroll locks held dice and Commit opens manual tap and drag play', async ({ page }) => {
   await loadBattle(page);
   const attacker = actor(page, 'gnat-a');
   await expect(attacker).toHaveAccessibleDescription(/8 Damage.*slot 2/i);
@@ -67,9 +71,19 @@ test('dice rearrange before Commit, then a tapped or dragged die plays against a
   await expect(page.getByRole('button', { name: 'Reroll, 0 left' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Commit dice' })).toBeEnabled();
   await page.reload();
-  await expect(slot(page, 1).locator(die(page, 'd2'))).toBeVisible();
-  await mouseDrag(page, die(page, 'd2'), slot(page, 4));
-  await mouseDrag(page, die(page, 'd2'), slot(page, 1));
+  const lockedDie = slot(page, 1).locator(die(page, 'd2'));
+  await expect(lockedDie).toHaveAttribute('aria-disabled', 'true');
+  await expect(lockedDie).toContainText('Locked');
+  await mouseDrag(page, lockedDie, slot(page, 4));
+  await expect(lockedDie).toBeVisible();
+  const loose = die(page, 'd4');
+  await mouseDrag(page, loose, slot(page, 1));
+  await expect(loose).toHaveAttribute('data-world-die', 'd4');
+  await loose.focus();
+  await page.keyboard.press('5');
+  await expect(slot(page, 4).locator(loose)).toBeVisible();
+  await loose.click();
+  await expect(loose).toHaveAttribute('data-world-die', 'd4');
   await page.getByRole('button', { name: 'Commit dice' }).click();
   await expect(page.locator('[data-world-die]')).toHaveCount(0);
   await expect(slot(page, 1).locator(die(page, 'd2'))).toHaveAttribute('aria-disabled', 'true');
@@ -135,4 +149,17 @@ test('tap can hold, release, and play a die on a narrow phone', async ({ browser
   } finally {
     await context.close();
   }
+});
+
+test('Bypass makes a sealed slot playable after Commit', async ({ page }) => {
+  await loadBattle(page, true);
+  const shield = die(page, 'd2');
+  await shield.focus();
+  await page.keyboard.press('2');
+  await page.getByRole('button', { name: 'Commit dice' }).click();
+  await expect(slot(page, 1).locator(shield)).toHaveAccessibleName('2 Block, Bypass');
+  await expect(shield).toBeEnabled();
+  await shield.click();
+  await expect(slot(page, 1).locator('.is-spent')).toBeVisible();
+  await expect(page.locator('[data-threat]')).toHaveAccessibleName(/2 Block/);
 });

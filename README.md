@@ -6,7 +6,7 @@ Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Ro
 
 ## Playing a turn
 
-- Drag a rolled die into the row to keep it through rerolls. Move it to another slot, swap it with another die, or take it back out before committing. With a keyboard, focus a die and press **1–5**. Each turn starts with two base rerolls.
+- Drag a rolled die into the row to keep it. Move, swap, or release newly placed dice before rerolling. **Reroll** locks each die already in the row into its slot, and dice placed after that can still move until the next reroll or Commit. With a keyboard, focus a die and press **1–5**. Each turn starts with two base rerolls.
 - **Commit** fills open slots with the remaining dice and locks the row. Tap a committed die to play an untargeted face or choose its target. You can also drag a targeted die onto its target. Play in any order and end the turn when ready.
 - Enemy indicators sit above the enemy that will use them. Ordinary attacks and Block affect the usual HP and Block pools. A number on an indicator identifies a particular slot threatened by an ability.
 
@@ -14,7 +14,7 @@ Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Ro
 
 - Slot hazards can deal damage when played into, forbid play, reduce pips, petrify the played face, or replace it with a self-damage cantrip. The enemy shows which slot it picked before you commit. Some hazards favor the middle or ends. Others pick any slot.
 - Some enemies target a die directly and can petrify or corrupt several faces or add Pain. Petrified faces are blank for the fight. Corrupted faces hurt you when rolled. A Pain face hurts you when played.
-- Intercept grants Block in a slot targeted by a hazard. Ordinary incoming damage is absorbed by your shared Block.
+- Bypass lets a die ignore every hazard in its slot. Direct die effects such as Pain still apply. Ordinary incoming damage is absorbed by shared Block.
 
 ## Orden’s dice
 
@@ -28,7 +28,7 @@ Each starter die has 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Rig
 | Anchor | Adds its bonus to the primary effect in slot 1 or 5. Most imprint faces get +3. |
 | Center | Adds +3 to the primary effect in slot 3. |
 | Flank | Adds +3 between a Damage die and a Block die. Two-Front Standard raises this to +4 and adds Pair. |
-| Intercept | Adds +2 Block in a slot targeted by a living enemy’s hazard. |
+| Bypass | Play from a hazardous slot and ignore its effects. |
 
 The 20 imprints are spread across 7 common, 8 uncommon, and 5 rare rewards. March Whistle and Relay Lantern build around Haste. Rank Pin, Wedge Blade, and Two-Front Standard reward connected formations. Watch Plate and Gatehouse support defenses that answer slot hazards. Mirror Buckle, Hearth Nail, and Point Banner bring back Echo, After Burn, and Full-HP strikes from Moth’s sequencing kit.
 
@@ -40,7 +40,8 @@ A Damage or Block pip counts as 1. An imprint targets roughly twice the starter 
 
 | Effect | Estimated contribution |
 | --- | --- |
-| Anchor, Pair, Center, Flank, Intercept | 75%, 65%, 60%, 45%, and 65% of the stated bonus, respectively. |
+| Anchor, Pair, Center, Flank | 75%, 65%, 60%, and 45% of the stated bonus, respectively. |
+| Bypass | +1.3 for making a threatened slot usable or saving its die from a penalty. |
 | Brace | 90% of the bonus for one neighbor, reflecting how often it finds adjacent Block. |
 | Haste | +2.25, roughly a 65% chance to repeat a useful 3.5-pip face. |
 | Echo | 60% of the gap up to a 5-pip predecessor. A stronger printed face adds no Echo premium. |

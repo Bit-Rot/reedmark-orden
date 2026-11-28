@@ -22,7 +22,7 @@ function battle() {
 const self = { kind: 'self' } as const;
 const enemy = (combat: Combat, index = 0) => ({ kind: 'enemy', id: combat.enemies[index].id } as const);
 
-test('placement can move, swap, and release until Commit locks the row for manual play', () => {
+test('placement can move, swap, and release until Reroll or Commit locks it', () => {
   const { state, combat } = battle();
   assert.equal(placeDie(state, 'd0', -1), false);
   assert.equal(placeDie(state, 'd0', 5), false);
@@ -36,11 +36,27 @@ test('placement can move, swap, and release until Commit locks the row for manua
   assert.equal(combat.formation![0], null);
   const held = rollFace(state, combat.rolls[0]);
   assert.equal(combat.rerolls, 2);
-  assert(reroll(state) && reroll(state));
+  assert(reroll(state));
+  assert.equal(combat.formation![4]?.locked, true);
+  assert.equal(placeDie(state, 'd0', 2), false);
+  assert.equal(unplaceDie(state, 'd0'), false);
+  assert.equal(setHold(state, 'd0', false), false);
+  assert.equal(placeDie(state, 'd1', 4), false);
+  assert(placeDie(state, 'd1', 2));
+  assert.equal(placeDie(state, 'd1', 4), false);
+  assert(unplaceDie(state, 'd1'));
+  assert(placeDie(state, 'd1', 1));
+  assert(reroll(state));
+  assert.equal(combat.formation![1]?.locked, true);
+  assert.equal(unplaceDie(state, 'd1'), false);
   assert.equal(reroll(state), false);
   assert.equal(combat.phase, 'roll');
+  assert(placeDie(state, 'd2', 3));
+  assert(unplaceDie(state, 'd2'));
   assert.deepEqual(rollFace(state, combat.rolls[0]), held);
-  assert.deepEqual(restoreSave(structuredClone(state), 'fixed', true)?.combat?.formation, combat.formation);
+  const resumed = restoreSave(structuredClone(state), 'fixed', true)!;
+  assert.deepEqual(resumed.combat?.formation, combat.formation);
+  assert.equal(unplaceDie(resumed, 'd0'), false);
   assert.equal(endTurn(state), false);
   assert.equal(play(state, 'd0', enemy(combat, 1)), false);
   assert(commitRoll(state));
@@ -100,13 +116,13 @@ test('Brace affects both neighbors and Block uses the common pool regardless of 
   assert.equal(state.hp, 34);
 });
 
-test('Anchor, Center, Flank and Intercept reward their own positions', () => {
+test('Anchor, Center, and Flank reward their own positions', () => {
   const { state, combat } = battle();
   combat.rolls[4].slot = 'top'; // Starter Anchor
   combat.rolls[1].slot = 'right';
   state.dice[1].imprints.right = 'wedge-blade'; // Flank
   combat.rolls[3].slot = 'top';
-  state.dice[3].imprints.top = 'watch-plate'; // Intercept
+  state.dice[3].imprints.top = 'watch-plate'; // Bypass
   combat.rolls[2].slot = 'bottom';
   state.dice[2].imprints.bottom = 'lit-signal'; // Center
   combat.intents[2] = { owner: combat.enemies[0].id, move: 'hit', value: 4 };
@@ -117,8 +133,29 @@ test('Anchor, Center, Flank and Intercept reward their own positions', () => {
   assert(commitRoll(state));
   const amount = (index: number) => rollFace(state, combat.rolls[index]).parts[0].value;
   assert.deepEqual([4, 1, 3, 2].map(amount), [4, 4, 2, 2]);
-  combat.intents[2] = { owner: combat.enemies[0].id, move: 'wait', value: 0, hazard: { kind: 'trap', value: 2, position: 2 } };
-  assert.equal(amount(3), 4);
+});
+
+test('Bypass ignores sealing, drain, traps, and use-triggered curses while Pain still applies', () => {
+  const { state, combat } = battle();
+  const roll = combat.rolls[3];
+  roll.slot = 'top';
+  state.dice[3].imprints.top = 'watch-plate';
+  const owner = combat.enemies[0].id;
+  combat.intents = ([
+    ['lock', 0], ['drain', 1], ['trap', 3], ['petrifyOnUse', 0], ['corruptOnUse', 2],
+  ] as const).map(([kind, value]) => ({ owner, move: 'wait', value: 0, hazard: { kind, value, position: 1 } }));
+  applyDirectHazard(combat, { kind: 'pain', value: 2, dieId: 'd3', faces: [] });
+  assert(placeDie(state, 'd3', 1));
+  assert(commitRoll(state));
+  assert.equal(rollFace(state, roll).parts[0].value, 2);
+  assert(rollFace(state, roll).parts.some(part => part.kind === 'bypass' && part.active));
+  assert(canPlay(state, 'd3', self));
+  const forecast = actionPreview(state, 'd3', self);
+  assert.equal(forecast?.playerHp, 42);
+  assert(play(state, 'd3', self));
+  assert.equal(state.hp, 42);
+  assert.equal(combat.guard, 2);
+  assert.equal(faceHazard(combat, 'd3', 'top'), undefined);
 });
 
 test('playing a cursed slot can petrify its face even when the play kills the source', () => {

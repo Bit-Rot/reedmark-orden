@@ -182,7 +182,8 @@ function validFormation(combat: Combat): boolean {
     if (placed.has(slot.dieId) || !combat.rolls.some(roll => roll.dieId === slot.dieId)
       || (slot.targetId !== undefined && !combat.enemies.some(enemy => enemy.id === slot.targetId))
       || (slot.shape !== undefined && !Array.isArray(slot.shape.parts))
-      || (slot.hasted !== undefined && typeof slot.hasted !== 'boolean')) return false;
+      || (slot.hasted !== undefined && typeof slot.hasted !== 'boolean')
+      || (slot.locked !== undefined && typeof slot.locked !== 'boolean')) return false;
     placed.add(slot.dieId);
   }
   if (combat.phase === 'play' && placed.size !== FORMATION_SIZE) return false;
@@ -399,7 +400,7 @@ export function rollFace(state: State, roll: Roll, resolution?: FaceResolution):
   const right = combat.formation[index + 1];
   const canHaste = !!right && !combat.rolls.some(candidate => candidate.dieId === right.dieId && candidate.used);
   const positioned = positionFace(base, row, index, slotHazards(combat, index).length > 0, canHaste);
-  const penalty = slotPipPenalty(combat, index);
+  const penalty = slotPipPenalty(combat, index, positioned);
   const face = resolveSequence(positioned, combat, roll.boost, penalty);
   if (!penalty) return face;
   return { ...face, parts: face.parts.map(part => PIPS.includes(part.kind) || part.kind === 'heal'
@@ -551,6 +552,9 @@ export function reroll(state: State): boolean {
   const combat = state.combat;
   if (state.phase !== 'battle' || combat?.phase !== 'roll' || !combat.rerolls || combat.rolls.every(roll => roll.held)) return false;
   combat.rerolls--;
+  for (const placement of combat.formation ?? []) {
+    if (placement) placement.locked = true;
+  }
   if (combat.relicTurn) combat.relicTurn.rerollsUsed++;
   for (const roll of combat.rolls) {
     if (roll.held) continue;
@@ -573,10 +577,11 @@ export function reroll(state: State): boolean {
 
 export function canPlaceDie(state: State, dieId: string, index: number): boolean {
   const combat = state.combat;
-  return state.phase === 'battle' && combat?.phase === 'roll' && !!combat.formation
-    && Number.isInteger(index) && index >= 0 && index < combat.formation.length
-    && placementIndex(combat, dieId) !== index
-    && combat.rolls.some(roll => roll.dieId === dieId && !roll.used);
+  const row = combat?.formation;
+  if (state.phase !== 'battle' || combat?.phase !== 'roll' || !row
+    || !Number.isInteger(index) || index < 0 || index >= row.length || row[index]?.locked) return false;
+  const from = placementIndex(combat, dieId);
+  return from !== index && !row[from]?.locked && combat.rolls.some(roll => roll.dieId === dieId && !roll.used);
 }
 
 export function placeDie(state: State, dieId: string, index: number): boolean {
@@ -596,7 +601,7 @@ export function unplaceDie(state: State, dieId: string): boolean {
   const combat = state.combat;
   if (state.phase !== 'battle' || combat?.phase !== 'roll' || !combat.formation) return false;
   const index = placementIndex(combat, dieId);
-  if (index < 0) return false;
+  if (index < 0 || combat.formation[index]?.locked) return false;
   combat.formation[index] = null;
   combat.rolls.find(roll => roll.dieId === dieId)!.held = false;
   return true;
@@ -622,6 +627,7 @@ export function commitRoll(state: State): boolean {
     for (const placement of row) {
       if (!placement) continue;
       const roll = combat.rolls.find(candidate => candidate.dieId === placement.dieId)!;
+      placement.locked = true;
       placement.shape = bareRollFace(state, roll, { skipSequence: true });
     }
   }
@@ -631,16 +637,17 @@ export function commitRoll(state: State): boolean {
 export function canPlay(state: State, dieId: string, target: Target): boolean {
   const combat = state.combat;
   const roll = combat?.rolls.find(r => r.dieId === dieId);
-  if (state.phase !== 'battle' || combat?.phase !== 'play' || !roll || roll.used
-    || slotLocked(combat, placementIndex(combat, dieId))) return false;
+  if (state.phase !== 'battle' || combat?.phase !== 'play' || !roll || roll.used) return false;
   const face = rollFace(state, roll);
-  if (face.target === 'none' || face.target !== target.kind) return false;
+  if (face.target === 'none' || face.target !== target.kind || slotLocked(combat, placementIndex(combat, dieId), face)) return false;
   if (target.kind === 'all') return combat.enemies.some(enemy => enemy.hp > 0);
   if (target.kind === 'enemy') return combat.enemies.some(enemy => enemy.id === target.id && enemy.hp > 0);
   if (target.kind === 'die') {
-    return combat.rolls.some(other => other.dieId === target.id && other !== roll && !other.used
-      && !slotLocked(combat, placementIndex(combat, other.dieId))
-      && rollFace(state, other).parts.some(part => part.kind === 'hit' || part.kind === 'guard'));
+    const other = combat.rolls.find(candidate => candidate.dieId === target.id && candidate !== roll && !candidate.used);
+    if (!other) return false;
+    const otherFace = rollFace(state, other);
+    return !slotLocked(combat, placementIndex(combat, other.dieId), otherFace)
+      && otherFace.parts.some(part => part.kind === 'hit' || part.kind === 'guard');
   }
   return true;
 }
@@ -651,10 +658,10 @@ function applyFace(state: State, roll: Roll, target: Target): void {
   const die = combat.rolls.find(r => target.kind === 'die' && r.dieId === target.id);
   const index = placementIndex(combat, roll.dieId);
   const times = isHasted(state, roll.dieId) ? 2 : 1;
-  const hazards = slotHazards(combat, index);
   const face = rollFace(state, roll);
+  const hazards = slotHazards(combat, index, face);
   roll.used = true;
-  if (index >= 0 && damageSelf(state, combat, playHazardDamage(combat, index, roll.dieId))) return;
+  if (index >= 0 && damageSelf(state, combat, playHazardDamage(combat, index, roll.dieId, face))) return;
   const unmultiplied = effectiveParts(face, roll.boost);
   const primaryPips = unmultiplied[0].value;
   const multiplier = Math.max(...unmultiplied.map(matchMultiplier));

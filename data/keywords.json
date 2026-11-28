@@ -954,11 +954,11 @@
     "notes": "Orden only."
   },
   {
-    "id": "intercept",
-    "valueKind": "x",
-    "ruleText": "Gain +X Block if a living enemy is targeting this slot with a slot hazard.",
+    "id": "bypass",
+    "valueKind": "none",
+    "ruleText": "Ignore all hazards in this slot when you play this face.",
     "category": "Row position",
-    "appliesTo": "PIPS_ONLY",
+    "appliesTo": "NONBLANK",
     "implemented": "implemented",
     "notes": "Orden only."
   }

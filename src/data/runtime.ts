@@ -17,7 +17,7 @@ const MODIFIERS = {
   frenzyThreshold: 'x', frenzySpend: 'x', frenzyAll: 'x',
   burnPlays: 'none', afterBurn: 'x', firstBurn: 'x', echo: 'none', fullHealth: 'none',
   pair: 'none', trio: 'none', clearBurn: 'none',
-  haste: 'none', brace: 'x', neighborPair: 'x', anchor: 'x', centered: 'x', flank: 'x', intercept: 'x',
+  haste: 'none', brace: 'x', neighborPair: 'x', anchor: 'x', centered: 'x', flank: 'x', bypass: 'none',
 } as const;
 
 export const TARGETINGS_SUPPORTED: readonly Targeting[] = ['none', 'self', 'singleEnemy', 'allEnemies'];
@@ -130,14 +130,11 @@ export function compileFace(face: Face, pips: number | undefined, issues: Diagno
   for (const kind of Object.keys(MODIFIERS) as (keyof typeof MODIFIERS)[]) {
     if (!uses.has(kind)) continue;
     const damageOnly = kind === 'burnDamage' || kind === 'burnDouble' || kind === 'fullHealth' || kind === 'clearBurn';
-    if (kind === 'intercept' && !uses.has('block') && !uses.has('selfShield')) {
-      issues.push({ where, message: 'intercept needs Block' });
-    }
     if (kind === 'firstBurn') {
       if ((merged[0].kind !== 'burn' && merged[0].kind !== 'selfBurn') || uses.has('burn') === uses.has('selfBurn')) {
         issues.push({ where, message: 'firstBurn needs a face whose only primary effect is Burn or Self Burn' });
       }
-    } else if (!(damageOnly ? uses.has('damage') : needsPips)) {
+    } else if (kind !== 'bypass' && !(damageOnly ? uses.has('damage') : needsPips)) {
       issues.push({ where, message: `keyword "${kind}" needs a ${damageOnly ? 'damage' : 'damage or block'} effect` });
     }
     merged.push({ kind, value: MODIFIERS[kind] === 'x' ? xOf(kind, true) : 0 });

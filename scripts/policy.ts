@@ -121,10 +121,11 @@ function playFormation(state: State, commands?: Command[]): void {
   const combat = state.combat!;
   for (const [index, placement] of combat.formation!.entries()) {
     if (state.phase !== 'battle') return;
-    if (!placement || slotLocked(combat, index)) continue;
+    if (!placement) continue;
     const roll = combat.rolls.find(candidate => candidate.dieId === placement.dieId)!;
     const face = rollFace(state, roll);
-    if (face.target === 'none' || playHazardDamage(combat, index, roll.dieId) >= state.hp + combat.guard) continue;
+    if (face.target === 'none' || slotLocked(combat, index, face)
+      || playHazardDamage(combat, index, roll.dieId, face) >= state.hp + combat.guard) continue;
     let target: Target;
     if (face.target === 'enemy') {
       const enemy = combat.enemies.find(enemy => enemy.hp > 0)!;
@@ -192,9 +193,9 @@ function actWithFormation(state: State, commands?: Command[]): void {
     const min = combat.rerolls === 1 ? 3 : 4;
     let defense = incoming(combat) - combat.guard;
     for (const entry of plan) {
-      if (slotLocked(combat, entry.position)) continue;
       const roll = combat.rolls.find(candidate => candidate.dieId === entry.id)!;
       const face = rollFace(state, roll);
+      if (slotLocked(combat, entry.position, face)) continue;
       const block = face.parts.find(part => part.kind === 'guard')?.value ?? 0;
       if (estimateFaceValue(face) >= min && (!block || defense > 0)) {
         place(entry);

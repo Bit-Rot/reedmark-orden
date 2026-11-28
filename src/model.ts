@@ -6,7 +6,7 @@ export type Slot = typeof SLOTS[number];
 export type Variant = 'fixed' | 'pool';
 export const SEQUENCE_KEYWORDS = ['burnPlays', 'afterBurn', 'firstBurn', 'echo', 'fullHealth', 'pair', 'trio', 'clearBurn'] as const;
 export type SequenceKeyword = typeof SEQUENCE_KEYWORDS[number];
-export const POSITION_KEYWORDS = ['haste', 'brace', 'neighborPair', 'anchor', 'centered', 'flank', 'intercept'] as const;
+export const POSITION_KEYWORDS = ['haste', 'brace', 'neighborPair', 'anchor', 'centered', 'flank', 'bypass'] as const;
 export type PositionKeyword = typeof POSITION_KEYWORDS[number];
 export const FORMATION_SIZE = 5;
 export const isOrden = (state: { character: string }): boolean => state.character === 'orden';
@@ -150,6 +150,8 @@ export interface RelicTurn {
 }
 export interface Placement {
   dieId: string;
+  /** A reroll or Commit fixed this die in its row position. */
+  locked?: boolean;
   /** A target saved by the previous automatic-resolution rules. */
   targetId?: string;
   /** Structural face at commitment, used when checking positional neighbors. */
@@ -157,7 +159,7 @@ export interface Placement {
   hasted?: boolean;
 }
 export interface Combat {
-  /** The combat row. Positions become fixed when the player commits. */
+  /** The combat row. Reroll fixes occupied positions and Commit fixes the entire row. */
   formation?: (Placement | null)[];
   turn: number;
   phase: 'roll' | 'play';

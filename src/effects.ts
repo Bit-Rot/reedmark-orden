@@ -96,9 +96,9 @@ export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: s
     name: 'Flank', color: '#655d82', symbol: '⋈',
     description: 'Gain +X to your main effect when your two neighbors are a Damage die and a Block die.',
   },
-  intercept: {
-    name: 'Intercept', color: '#356b9a', symbol: '⛨',
-    description: 'Gain +X Block if a living enemy is targeting this slot with a slot hazard.',
+  bypass: {
+    name: 'Bypass', color: '#356b9a', symbol: '⤴',
+    description: 'Ignore all hazards in this slot when you play this face.',
   },
   afterExhaust: {
     name: 'After Exhaust', color: '#806345', symbol: '◌',

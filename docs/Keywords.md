@@ -184,4 +184,4 @@
 | `anchor X`       | Gain +X to the main effect in slot 1 or 5.                                                | PIPS_ONLY  | implemented | Orden only. |
 | `centered X`     | Gain +X to the main effect in slot 3.                                                     | PIPS_ONLY  | implemented | Orden only. |
 | `flank X`        | Gain +X to the main effect between a Damage die and a Block die.                          | PIPS_ONLY  | implemented | Orden only. |
-| `intercept X`    | Gain +X Block if a living enemy is targeting this slot with a slot hazard.                | PIPS_ONLY  | implemented | Orden only. |
+| `bypass`         | Ignore all hazards in this slot when you play this face.                                  | NONBLANK   | implemented | Orden only. |

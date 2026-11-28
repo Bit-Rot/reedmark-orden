@@ -293,8 +293,10 @@ function tray(): HTMLElement | null {
     const held = !!roll?.held;
     const spent = !!roll?.used;
     const slot = element('div', `socket${held ? ' is-filled' : ''}${spent ? ' is-spent' : ''}`);
-    const locked = ordered && slotLocked(combat, index);
-    if (locked) slot.classList.add('is-slot-locked');
+    const sealed = ordered && slotLocked(combat, index);
+    const positionLocked = ordered && !playing && combat.formation![index]?.locked;
+    if (sealed) slot.classList.add('is-slot-locked');
+    if (positionLocked) slot.classList.add('is-position-locked');
     if (!ordered) slot.dataset.hold = 'true';
     if (!roll || !held || spent) {
       slot.append(element('span', 'socket-seal', spent ? '·' : '◇'));
@@ -309,9 +311,10 @@ function tray(): HTMLElement | null {
       const description = [label, position, repeats ? 'resolves twice' : '', ...hazards.map(hazardLabel)].filter(Boolean).join(', ');
       const seated = button(`seated tone-${identity.tone}`, 'die', description,
         chips(face, roll.boost),
-        ordered && (repeats || position || hazards.length) ? element('span', 'formation-die-meta',
+        ordered && (positionLocked || repeats || position || hazards.length) ? element('span', 'formation-die-meta',
           repeats ? element('small', 'formation-haste', '×2') : null,
-          position ? element('small', 'slot-tag', position) : null,
+          positionLocked ? element('small', 'formation-position-lock', 'Locked')
+            : position ? element('small', 'slot-tag', position) : null,
           hazards.length ? element('span', 'formation-die-hazards', ...hazards.map(hazardChip)) : null)
           : position ? element('small', 'slot-tag', position) : null);
       seated.dataset.die = roll.dieId;
@@ -321,10 +324,13 @@ function tray(): HTMLElement | null {
       if (playing) {
         seated.dataset.targetKind = 'die';
         seated.dataset.targetId = roll.dieId;
-        if (locked) {
+        if (sealed && slotLocked(combat, index, face)) {
           seated.setAttribute('aria-disabled', 'true');
           seated.setAttribute('aria-description', 'This slot is sealed for this turn.');
         }
+      } else if (positionLocked) {
+        seated.setAttribute('aria-disabled', 'true');
+        seated.setAttribute('aria-description', 'Reroll locked this die in its slot.');
       } else if (ordered) {
         seated.setAttribute('aria-description', 'Tap to release, or drag or press a number from 1 to 5 to move.');
       }
@@ -340,7 +346,8 @@ function tray(): HTMLElement | null {
       element('span', 'formation-index', String(index + 1)), ...threats.map(hazardMarker)), slot);
     cell.dataset.socket = String(index);
     cell.setAttribute('role', 'group');
-    cell.setAttribute('aria-label', `Slot ${index + 1}, ${spent ? 'spent' : held ? (playing ? 'committed' : 'held') : 'open'}`);
+    const status = spent ? 'spent' : playing ? 'committed' : positionLocked ? 'locked' : held ? 'held' : 'open';
+    cell.setAttribute('aria-label', `Slot ${index + 1}, ${status}`);
     rack.append(cell);
   });
 
@@ -369,7 +376,7 @@ function tray(): HTMLElement | null {
   }
   const hint = ordered ? element('p', 'formation-hint', playing
     ? 'Tap a die to play it. Choose a target or drag the die onto it.'
-    : 'Tap to hold dice. Drag to arrange them before committing.') : null;
+    : 'Tap or drag to arrange dice. Reroll or Commit locks them.') : null;
   const dieThreats = ordered ? combat.rolls.flatMap(roll => dieHazards(combat, roll.dieId)) : [];
   const targeted = dieThreats.length ? element('div', 'formation-die-targets', ...dieThreats.map(hazardMarker)) : null;
   if (targeted) {

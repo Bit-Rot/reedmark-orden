@@ -1,5 +1,5 @@
 import { FORMATION_SIZE, SLOTS } from './model.ts';
-import type { Combat, DieHazard, EnemyHazard, FaceHazard, HazardSpec, Part, Roll, Slot, SlotHazard } from './model.ts';
+import type { Combat, DieHazard, EnemyHazard, Face, FaceHazard, HazardSpec, Part, Roll, Slot, SlotHazard } from './model.ts';
 
 function isDieHazard(spec: HazardSpec): spec is Extract<HazardSpec, { kind: DieHazard['kind'] }> {
   return spec.kind === 'petrifyDice' || spec.kind === 'corruptDice' || spec.kind === 'pain';
@@ -32,7 +32,8 @@ function activeHazards(combat: Combat): EnemyHazard[] {
   return combat.intents.flatMap(intent => intent.hazard && living.has(intent.owner) ? [intent.hazard] : []);
 }
 
-export function slotHazards(combat: Combat, index: number): SlotHazard[] {
+export function slotHazards(combat: Combat, index: number, face?: Face): SlotHazard[] {
+  if (index < 0 || face?.parts.some(part => part.kind === 'bypass')) return [];
   return activeHazards(combat).filter((hazard): hazard is SlotHazard =>
     'position' in hazard && hazard.position === index);
 }
@@ -41,20 +42,20 @@ export function dieHazards(combat: Combat, dieId: string): DieHazard[] {
   return activeHazards(combat).filter((hazard): hazard is DieHazard => 'dieId' in hazard && hazard.dieId === dieId);
 }
 
-export function slotLocked(combat: Combat, index: number): boolean {
-  return slotHazards(combat, index).some(hazard => hazard.kind === 'lock');
+export function slotLocked(combat: Combat, index: number, face?: Face): boolean {
+  return slotHazards(combat, index, face).some(hazard => hazard.kind === 'lock');
 }
 
-export function slotPipPenalty(combat: Combat, index: number): number {
-  return slotHazards(combat, index).reduce((sum, hazard) => sum + (hazard.kind === 'drain' ? hazard.value : 0), 0);
+export function slotPipPenalty(combat: Combat, index: number, face?: Face): number {
+  return slotHazards(combat, index, face).reduce((sum, hazard) => sum + (hazard.kind === 'drain' ? hazard.value : 0), 0);
 }
 
 export function painValue(combat: Combat, dieId: string): number {
   return combat.pain?.[dieId] ?? 0;
 }
 
-export function playHazardDamage(combat: Combat, index: number, dieId: string): number {
-  return slotHazards(combat, index).reduce((sum, hazard) => sum + (hazard.kind === 'trap' ? hazard.value : 0), painValue(combat, dieId));
+export function playHazardDamage(combat: Combat, index: number, dieId: string, face?: Face): number {
+  return slotHazards(combat, index, face).reduce((sum, hazard) => sum + (hazard.kind === 'trap' ? hazard.value : 0), painValue(combat, dieId));
 }
 
 export function faceHazard(combat: Combat, dieId: string, slot: Slot): FaceHazard | undefined {

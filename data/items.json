@@ -868,7 +868,7 @@
     "name": "Watch Plate",
     "rewardCharacter": "orden",
     "rarity": "common",
-    "description": "Intercept a slot hazard or brace a neighboring shield.",
+    "description": "Bypass a slot hazard or brace a neighboring shield.",
     "effects": [
       {
         "target": [
@@ -1076,7 +1076,7 @@
     "name": "Hinged Buckler",
     "rewardCharacter": "orden",
     "rarity": "uncommon",
-    "description": "A riposte can boost Block in a threatened slot. Pair gives a second way to build a defense.",
+    "description": "Riposte from a hazardous slot with Bypass, or build a defense with Pair.",
     "effects": [
       {
         "target": [
@@ -1206,7 +1206,7 @@
     "name": "Gatehouse",
     "rewardCharacter": "orden",
     "rarity": "rare",
-    "description": "A shield that Intercepts and Braces, with a Center face that also supports both sides.",
+    "description": "A shield that bypasses hazards and braces its neighbors, with a Center face that also supports both sides.",
     "effects": [
       {
         "target": [
@@ -1326,7 +1326,7 @@
     "name": "Breakwater",
     "rewardCharacter": "orden",
     "rarity": "rare",
-    "description": "Trade next turn for a heavy Anchor strike, claim an edge with Anchor Block, or Intercept with a riposte.",
+    "description": "Trade next turn for a heavy Anchor strike, claim an edge with Anchor Block, or riposte through a slot hazard.",
     "effects": [
       {
         "target": [

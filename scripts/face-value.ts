@@ -28,8 +28,8 @@ export function estimateFaceValue(face: Face): number {
       case 'ward': return pips * .8;
       case 'haste': return 2.25;
       case 'brace': return pips * .9;
-      case 'neighborPair':
-      case 'intercept': return pips * .65;
+      case 'neighborPair': return pips * .65;
+      case 'bypass': return 1.3;
       case 'anchor': return pips * .75;
       case 'centered': return pips * .6;
       case 'flank': return pips * .45;

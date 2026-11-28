@@ -6,10 +6,9 @@ export function positionFace(face: Face, row: readonly (Face | null)[], index: n
   const has = (kind: Part['kind']) => neighbors.some(other => other?.parts[0].kind === kind);
   const primary = face.parts[0].kind;
   const block = face.parts.some(part => part.kind === 'guard');
-  const braced = block ? neighbors.reduce((sum, other) =>
+  const blockBonus = block ? neighbors.reduce((sum, other) =>
     sum + (other?.parts.find(part => part.kind === 'brace')?.value ?? 0), 0) : 0;
   let mainBonus = 0;
-  let blockBonus = braced;
   const active = new Set<Part['kind']>();
   for (const part of face.parts) {
     switch (part.kind) {
@@ -25,8 +24,8 @@ export function positionFace(face: Face, row: readonly (Face | null)[], index: n
       case 'flank':
         if (has('hit') && has('guard')) active.add(part.kind);
         break;
-      case 'intercept':
-        if (threatened) { active.add(part.kind); blockBonus += part.value; }
+      case 'bypass':
+        if (threatened) active.add(part.kind);
         continue;
       case 'haste':
         if (canHaste && neighbors[1] && neighbors[1].target !== 'none') active.add(part.kind);

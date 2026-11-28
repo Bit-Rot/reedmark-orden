@@ -12,6 +12,10 @@
   .formation-rack .socket { height: 61px; }
   .formation-rack .seated { min-width: 0; overflow: hidden; }
   .formation-rack .is-slot-locked { border-color: #b97d6c; }
+  .formation-rack .is-position-locked .seated {
+    cursor: default; border-color: #c7ad77;
+  }
+  .formation-die-meta .formation-position-lock { color: #ffe4a8; }
   .formation-rack .is-slot-locked [aria-disabled="true"] {
     cursor: default; opacity: .58;
   }

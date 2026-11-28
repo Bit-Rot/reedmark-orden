@@ -881,8 +881,7 @@
         "keyword": "block"
       },
       {
-        "keyword": "intercept",
-        "x": 2
+        "keyword": "bypass"
       }
     ],
     "image": "face-art/library/buckler.webp",
@@ -900,8 +899,7 @@
         "keyword": "selfShield"
       },
       {
-        "keyword": "intercept",
-        "x": 2
+        "keyword": "bypass"
       }
     ],
     "image": "face-art/library/cracked_shield.webp",
@@ -1063,8 +1061,7 @@
         "x": 2
       },
       {
-        "keyword": "intercept",
-        "x": 2
+        "keyword": "bypass"
       }
     ],
     "image": "face-art/library/shield.webp",
