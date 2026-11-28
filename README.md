@@ -40,7 +40,7 @@ The complete [imprint table](docs/Items.md) and [face definitions](docs/Dice%20F
 
 ## Enemy encounters
 
-Mire Gnats spread traps across several slots. Mudrunner drains pips while threatening a heavy hit. Reed Wardens seal the center or edges, while Silt Skaters threaten to petrify faces you use. Later encounters mix those roles and add enemies that threaten lasting Pain and corruption.
+Mire Gnats spread traps across several slots. Mudrunner drains pips while threatening a heavy hit. Reed Wardens seal the center or edges, while Silt Skaters threaten to petrify faces you use. Later encounters mix those roles and add enemies that threaten lasting Pain and corruption. Reed Wardens, Reedbacks, the Ford Matron, and the Floodgate Keeper can gain Block. Other enemies may use their quieter faces to place hazards or wait.
 
 ## Imprint pip budgets
 
