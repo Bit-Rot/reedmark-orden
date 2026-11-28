@@ -1,9 +1,7 @@
 import { FORMATION_SIZE } from './model.ts';
 import type { Face, Part } from './model.ts';
 
-export const MATCHED_BLOCK = 2;
-
-export function positionFace(face: Face, row: readonly (Face | null)[], index: number, attacking: boolean): Face {
+export function positionFace(face: Face, row: readonly (Face | null)[], index: number, threatened: boolean, canHaste: boolean): Face {
   const neighbors = [row[index - 1], row[index + 1]];
   const has = (kind: Part['kind']) => neighbors.some(other => other?.parts[0].kind === kind);
   const primary = face.parts[0].kind;
@@ -28,10 +26,10 @@ export function positionFace(face: Face, row: readonly (Face | null)[], index: n
         if (has('hit') && has('guard')) active.add(part.kind);
         break;
       case 'intercept':
-        if (attacking) { active.add(part.kind); blockBonus += part.value; }
+        if (threatened) { active.add(part.kind); blockBonus += part.value; }
         continue;
       case 'haste':
-        if (row[index + 1] && row[index + 1]?.target !== 'none') active.add(part.kind);
+        if (canHaste && neighbors[1] && neighbors[1].target !== 'none') active.add(part.kind);
         continue;
       case 'brace':
         if (neighbors.some(other => other?.parts.some(effect => effect.kind === 'guard'))) active.add(part.kind);

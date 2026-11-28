@@ -1,9 +1,9 @@
 import { bossDue, distance, frontier, visibleTile } from '../src/campaign-map.ts';
 import type { VisibleTile } from '../src/campaign-map.ts';
 import { DICE, RELICS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, formationPreview, incoming, placeDie,
-  offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets } from '../src/game.ts';
-import { isOrden } from '../src/model.ts';
+import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming, placeDie,
+  offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets, usesFormation } from '../src/game.ts';
+import { playHazardDamage, slotLocked } from '../src/hazards.ts';
 import { estimateFaceValue } from './face-value.ts';
 import type { Face, Roll, Slot, State, Target } from '../src/model.ts';
 
@@ -70,7 +70,7 @@ export function takeReward(s: State, commands?: Command[]): void {
   const choices: { score: number; index: number; id: string | undefined; slot?: Slot }[] = [];
   const room = currentRoom(s);
   const shopping = room.type === 'shop';
-  const ordered = isOrden(s);
+  const ordered = usesFormation(s);
   const scoreFace = ordered ? estimateFaceValue : weight;
   for (const [index, offer] of s.offers.entries()) {
     const event = eventChoiceFor(s, index);
@@ -116,6 +116,30 @@ export function takeReward(s: State, commands?: Command[]): void {
   }
 }
 
+/** Play the row in position order so neighboring Haste and sequence effects can pay off. */
+function playFormation(state: State, commands?: Command[]): void {
+  const combat = state.combat!;
+  for (const [index, placement] of combat.formation!.entries()) {
+    if (state.phase !== 'battle') return;
+    if (!placement || slotLocked(combat, index)) continue;
+    const roll = combat.rolls.find(candidate => candidate.dieId === placement.dieId)!;
+    const face = rollFace(state, roll);
+    if (face.target === 'none' || playHazardDamage(combat, index, roll.dieId) >= state.hp + combat.guard) continue;
+    let target: Target;
+    if (face.target === 'enemy') {
+      const enemy = combat.enemies.find(enemy => enemy.hp > 0)!;
+      target = { kind: 'enemy', id: enemy.id };
+    } else if (face.target === 'die') {
+      const other = combat.rolls.find(candidate => canPlay(state, roll.dieId, { kind: 'die', id: candidate.dieId }));
+      if (!other) continue;
+      target = { kind: 'die', id: other.dieId };
+    } else {
+      target = { kind: face.target };
+    }
+    if (play(state, roll.dieId, target)) commands?.push({ action: 'play', id: roll.dieId, target });
+  }
+}
+
 function bestFormation(state: State): { id: string; position: number }[] {
   const combat = state.combat!;
   const scratch: State = { ...state, combat: structuredClone(combat) };
@@ -125,13 +149,18 @@ function bestFormation(state: State): { id: string; position: number }[] {
   const plan: typeof best = [];
   function fill(remaining: Roll[]): void {
     if (!remaining.length) {
-      const next = formationPreview(scratch)!;
-      const progress = next.enemies.reduce((sum, enemy, index) => {
+      const next = { ...scratch, combat: structuredClone(scratch.combat!), relics: scratch.relics?.slice() };
+      commitRoll(next);
+      playFormation(next);
+      const progress = next.combat.enemies.reduce((sum, enemy, index) => {
         const before = combat.enemies[index];
         return sum + before.hp - enemy.hp + .45 * (before.guard - enemy.guard)
           + 1.25 * (enemy.burn ?? 0) * Number(enemy.hp > 0) + (before.hp > 0 && enemy.hp === 0 ? 4 : 0);
       }, 0);
-      const score = progress + next.playerHp - state.hp - next.damage * (state.hp < 15 ? 4 : 2.7);
+      const damage = next.phase === 'battle'
+        ? Math.max(0, incoming(next.combat) + (next.combat.burn ?? 0) - next.combat.guard)
+        : 0;
+      const score = progress + next.hp - state.hp - damage * (state.hp < 15 ? 4 : 2.7);
       if (score > bestScore) {
         bestScore = score;
         best = [...plan];
@@ -153,7 +182,7 @@ function bestFormation(state: State): { id: string; position: number }[] {
   return best;
 }
 
-function actOrden(state: State, commands?: Command[]): void {
+function actWithFormation(state: State, commands?: Command[]): void {
   const combat = state.combat!;
   const place = ({ id, position }: { id: string; position: number }) => {
     if (placeDie(state, id, position)) commands?.push({ action: 'place', id, position });
@@ -161,11 +190,16 @@ function actOrden(state: State, commands?: Command[]): void {
   let plan = bestFormation(state);
   while (combat.rerolls && plan.length) {
     const min = combat.rerolls === 1 ? 3 : 4;
+    let defense = incoming(combat) - combat.guard;
     for (const entry of plan) {
+      if (slotLocked(combat, entry.position)) continue;
       const roll = combat.rolls.find(candidate => candidate.dieId === entry.id)!;
       const face = rollFace(state, roll);
-      const block = face.parts[0].kind === 'guard';
-      if (estimateFaceValue(face) >= min && (!block || combat.intents[entry.position]?.move === 'hit')) place(entry);
+      const block = face.parts.find(part => part.kind === 'guard')?.value ?? 0;
+      if (estimateFaceValue(face) >= min && (!block || defense > 0)) {
+        place(entry);
+        defense -= block;
+      }
     }
     if (!reroll(state)) break;
     commands?.push({ action: 'reroll' });
@@ -173,13 +207,14 @@ function actOrden(state: State, commands?: Command[]): void {
     plan = bestFormation(state);
   }
   plan.forEach(place);
-  endTurn(state);
-  commands?.push({ action: 'end' });
+  if (commitRoll(state)) commands?.push({ action: 'commit' });
+  playFormation(state, commands);
+  if (endTurn(state)) commands?.push({ action: 'end' });
 }
 
 export function act(s: State, commands?: Command[]): void {
-  if (isOrden(s)) {
-    actOrden(s, commands);
+  if (usesFormation(s)) {
+    actWithFormation(s, commands);
     return;
   }
   const c = s.combat!;

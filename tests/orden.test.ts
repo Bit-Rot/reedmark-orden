@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHARACTERS, DICE, ITEMS } from '../src/content.ts';
 import { STARTER_PIPS, estimateImprint } from '../scripts/face-value.ts';
-import { aimPlacedDie, endTurn, formationPreview, newLinearRun, placeDie, reroll, restoreSave, rollFace, setHold } from '../src/game.ts';
+import { actionPreview, canPlay, commitRoll, endTurn, isHasted, newLinearRun, placeDie, play, reroll, restoreSave, rollFace, setHold, unplaceDie } from '../src/game.ts';
+import { applyDirectHazard, faceHazard } from '../src/hazards.ts';
 import { SLOTS } from '../src/model.ts';
 import type { Combat } from '../src/model.ts';
 
@@ -18,29 +19,42 @@ function battle() {
   return { state, combat };
 }
 
-const amount = (preview: NonNullable<ReturnType<typeof formationPreview>>, position: number) =>
-  preview.slots[position]?.face.parts[0].value;
+const self = { kind: 'self' } as const;
+const enemy = (combat: Combat, index = 0) => ({ kind: 'enemy', id: combat.enemies[index].id } as const);
 
-test('each die can commit to any open position exactly once, surviving rerolls and save restore', () => {
+test('placement can move, swap, and release until Commit locks the row for manual play', () => {
   const { state, combat } = battle();
   assert.equal(placeDie(state, 'd0', -1), false);
   assert.equal(placeDie(state, 'd0', 5), false);
-  assert.equal(placeDie(state, 'd0', 4), true);
-  assert.equal(placeDie(state, 'd1', 4), false);
-  assert.equal(placeDie(state, 'd0', 0), false);
-  assert.equal(setHold(state, 'd0', false), false);
-  assert.equal(aimPlacedDie(state, 'd0', combat.enemies[1].id), true);
-  const locked = rollFace(state, combat.rolls[0]);
+  assert(placeDie(state, 'd0', 4));
+  assert(placeDie(state, 'd1', 4)); // A loose die displaces a seated one.
+  assert.equal(combat.rolls[0].held, false);
+  assert(placeDie(state, 'd0', 0));
+  assert(placeDie(state, 'd0', 4)); // Moving a seated die swaps the two.
+  assert.equal(combat.formation![0]?.dieId, 'd1');
+  assert(setHold(state, 'd1', false));
+  assert.equal(combat.formation![0], null);
+  const held = rollFace(state, combat.rolls[0]);
   assert.equal(combat.rerolls, 2);
-  assert(reroll(state));
-  assert(reroll(state));
+  assert(reroll(state) && reroll(state));
   assert.equal(reroll(state), false);
-  assert.deepEqual(rollFace(state, combat.rolls[0]), locked);
+  assert.equal(combat.phase, 'roll');
+  assert.deepEqual(rollFace(state, combat.rolls[0]), held);
   assert.deepEqual(restoreSave(structuredClone(state), 'fixed', true)?.combat?.formation, combat.formation);
-  assert.equal(placeDie(state, 'd1', 1), true);
+  assert.equal(endTurn(state), false);
+  assert.equal(play(state, 'd0', enemy(combat, 1)), false);
+  assert(commitRoll(state));
+  assert.equal(combat.formation![4]?.dieId, 'd0');
+  assert(combat.formation!.every(slot => slot !== null));
+  assert.equal(placeDie(state, 'd0', 2), false);
+  assert.equal(unplaceDie(state, 'd0'), false);
+  assert(restoreSave(structuredClone(state), 'fixed', true));
+  assert(play(state, 'd0', enemy(combat, 1)));
+  assert.equal(combat.enemies[0].hp, 80);
+  assert.equal(combat.enemies[1].hp, 76);
 });
 
-test('Haste repeats only the next slot, honors aiming, and counts one Growth use', () => {
+test('Haste arms the immediate right-hand die when used and counts only one Growth play', () => {
   const { state, combat } = battle();
   combat.rolls[4].slot = 'bottom';
   state.dice[4].imprints.bottom = 'march-whistle';
@@ -50,29 +64,26 @@ test('Haste repeats only the next slot, honors aiming, and counts one Growth use
   placeDie(state, 'd4', 0);
   placeDie(state, 'd1', 1);
   placeDie(state, 'd0', 2);
-  aimPlacedDie(state, 'd1', combat.enemies[1].id);
+  assert(commitRoll(state));
+  assert.equal(isHasted(state, 'd1'), false);
+  assert(play(state, 'd4', self));
+  assert.equal(isHasted(state, 'd1'), true);
+  assert.equal(isHasted(state, 'd0'), false);
+  assert.equal(rollFace(state, combat.rolls[1]).parts[0].value, 3); // Pair with the Damage face to its right.
   const before = structuredClone(state);
-  const preview = formationPreview(state)!;
+  assert.equal(actionPreview(state, 'd1', enemy(combat, 1))?.enemies[1].hp, 74);
   assert.deepEqual(state, before);
-  assert.equal(preview.slots[1]?.repeat, true);
-  assert.equal(preview.slots[2]?.repeat, false);
-  assert.equal(amount(preview, 1), 3); // Pair with the Damage face on its right.
-  assert.equal(preview.enemies[1].hp, 74);
-  assert(endTurn(state));
+  assert(play(state, 'd1', enemy(combat, 1)));
   assert.equal(combat.enemies[1].hp, 74);
   assert.equal(combat.grown['d1:right'], 1);
+  assert(endTurn(state));
   assert(combat.formation!.every(slot => slot === null));
   assert.equal(combat.rerolls, 2);
-  combat.rolls[4].slot = 'bottom';
-  assert.equal(placeDie(state, 'd4', 0), true);
-  assert.equal(placeDie(state, 'd1', 2), true);
-  assert.equal(formationPreview(state)!.slots[2]?.repeat, false);
 });
 
-test('Brace applies on both sides, and an opposite attack grants two additional slot-specific Block', () => {
+test('Brace affects both neighbors and Block uses the common pool regardless of enemy attack order', () => {
   const { state, combat } = battle();
-  const hit: Combat['intents'][number] = { owner: combat.enemies[0].id, move: 'hit', value: 16 };
-  combat.intents[1] = hit;
+  combat.intents[1] = { owner: combat.enemies[0].id, move: 'hit', value: 16 };
   combat.rolls[2].slot = 'far';
   combat.rolls[3].slot = 'far';
   state.dice[2].imprints.far = 'watch-plate';
@@ -81,12 +92,12 @@ test('Brace applies on both sides, and an opposite attack grants two additional 
   placeDie(state, 'd2', 0);
   placeDie(state, 'd3', 2);
   placeDie(state, 'd4', 1);
-  const both = formationPreview(state)!;
-  assert.equal(amount(both, 1), 6);
-  assert.equal(both.aligned[1], 2);
-  assert.equal(both.damage, 6);
+  assert(commitRoll(state));
+  assert.equal(rollFace(state, combat.rolls[4]).parts[0].value, 6);
+  assert(play(state, 'd4', self));
+  assert.equal(combat.guard, 6);
   assert(endTurn(state));
-  assert.equal(state.hp, 38);
+  assert.equal(state.hp, 34);
 });
 
 test('Anchor, Center, Flank and Intercept reward their own positions', () => {
@@ -103,9 +114,34 @@ test('Anchor, Center, Flank and Intercept reward their own positions', () => {
   placeDie(state, 'd1', 1);
   placeDie(state, 'd3', 2);
   placeDie(state, 'd2', 4); // Outside center.
-  const result = formationPreview(state)!;
-  assert.deepEqual([0, 1, 2, 3, 4].map(index => amount(result, index)), [4, 4, 4, undefined, 2]);
-  assert.equal(result.aligned[2], 2);
+  assert(commitRoll(state));
+  const amount = (index: number) => rollFace(state, combat.rolls[index]).parts[0].value;
+  assert.deepEqual([4, 1, 3, 2].map(amount), [4, 4, 2, 2]);
+  combat.intents[2] = { owner: combat.enemies[0].id, move: 'wait', value: 0, hazard: { kind: 'trap', value: 2, position: 2 } };
+  assert.equal(amount(3), 4);
+});
+
+test('playing a cursed slot can petrify its face even when the play kills the source', () => {
+  const { state, combat } = battle();
+  combat.enemies[0].hp = 1;
+  combat.intents[0] = { owner: combat.enemies[0].id, move: 'wait', value: 0, hazard: { kind: 'petrifyOnUse', value: 0, position: 0 } };
+  assert(placeDie(state, 'd0', 0));
+  assert(commitRoll(state));
+  assert(canPlay(state, 'd0', enemy(combat)));
+  assert(play(state, 'd0', enemy(combat)));
+  assert.equal(combat.enemies[0].hp, 0);
+  assert.equal(faceHazard(combat, 'd0', 'left')?.kind, 'petrified');
+});
+
+test('a lethal corrupted cantrip stops later cantrips and preserves defeat', () => {
+  const { state, combat } = battle();
+  state.hp = 1;
+  applyDirectHazard(combat, { kind: 'corruptDice', dieId: 'd0', value: 2, faces: [...SLOTS] });
+  applyDirectHazard(combat, { kind: 'corruptDice', dieId: 'd1', value: 2, faces: [...SLOTS] });
+  assert(reroll(state));
+  assert.equal(state.hp, 0);
+  assert.equal(state.phase, 'defeat');
+  assert.deepEqual(combat.events, ['Corrupted cantrip: 2 self damage']);
 });
 
 test('Orden has the same item rarity distribution as Moth', () => {
