@@ -12,6 +12,8 @@ Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Ro
 
 ## Enemy dice and hazards
 
+Recover HP by resting at camp, choosing certain events, or defeating a campaign milestone boss. Dice and imprints provide defense during combat.
+
 Campaign fights field two to four enemies, each with its own six-face die. Some faces combine an attack, Block, or Power with a hazard. Stronger faces can mark two slots in the same roll. Dark die faces above enemies show their rolled actions.
 
 - Slot hazards can deal damage when played into, forbid play, reduce pips, petrify the played face, or replace it with a self-damage cantrip. The enemy shows which slot it picked before you commit. Some hazards favor the middle or ends. Others pick any slot.
@@ -20,13 +22,13 @@ Campaign fights field two to four enemies, each with its own six-face die. Some 
 
 ## Orden’s dice
 
-Each starter die has 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Right and Rightmost. Four dice use plain Damage and Block. Signal’s Top face is 2 Damage with Anchor +2.
+The starter dice follow the 4/3/2/1 pip curve with plain Damage and Block. Signal’s Top face spends some of its budget on placement with 1 Damage and Anchor +2.
 
 | Keyword | What placement changes |
 | --- | --- |
 | Haste | Play Haste first. The unspent die immediately to its right resolves twice when played. Growth and play history count the die once. |
-| Brace | Gives +2 Block to each adjacent die that makes Block. Both sides can support the same die. |
-| Pair | Adds +2 to the primary effect if either neighbor has the same primary effect type. |
+| Brace | Adds the listed bonus to each adjacent die that makes Block. Both sides can support the same die. |
+| Pair | Adds the listed bonus to the primary effect if either neighbor has the same primary effect type. |
 | Anchor | Adds its bonus to the primary effect in slot 1 or 5. Most imprint faces get +3. |
 | Center | Adds +3 to the primary effect in slot 3. |
 | Flank | Adds +3 between a Damage die and a Block die. Two-Front Standard raises this to +4 and adds Pair. |
@@ -36,24 +38,26 @@ The 20 imprints are spread across 7 common, 8 uncommon, and 5 rare rewards. Marc
 
 The complete [imprint table](docs/Items.md) and [face definitions](docs/Dice%20Faces.md) are generated from `data/items.json` and `data/faces.json`. Orden’s five starting dice are in `data/dice.json`.
 
+## Enemy encounters
+
+Mire Gnats spread traps across several slots. Mudrunner drains pips while threatening a heavy hit. Reed Wardens seal the center or edges, while Silt Skaters threaten to petrify faces you use. Later encounters mix those roles and add enemies that threaten lasting Pain and corruption.
+
 ## Imprint pip budgets
 
-A Damage or Block pip counts as 1. An imprint targets roughly twice the starter pips on the physical face it replaces. Start at 1.75× for one face, add 0.15× for each extra face, then add 0.10× for uncommon or 0.20× for rare. Aim to stay within about one estimated pip of the item’s total budget, with room to trade power between its faces. Divide the total gain over the replaced starter faces by six to estimate the gain per roll.
+Start with 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Right and Rightmost. An imprint aims for about twice the base face value, roughly 8/6/4/2. The budget multiplier starts at 1.75× for one edited face, adds 0.15× per additional face, and adds 0.10× for uncommon or 0.20× for rare. Total value matters across the edited faces, so a face can trade strength with another face on the same imprint. Printed Damage and Block each count as 1 pip.
 
-| Effect | Estimated contribution |
+| Effect | Estimated pip value |
 | --- | --- |
-| Anchor, Pair, Center, Flank | 75%, 65%, 60%, and 45% of the stated bonus, respectively. |
-| Bypass | +1.3 for making a threatened slot usable or saving its die from a penalty. |
-| Brace | 90% of the bonus for one neighbor, reflecting how often it finds adjacent Block. |
-| Haste | +2.25, roughly a 65% chance to repeat a useful 3.5-pip face. |
-| Echo | 60% of the gap up to a 5-pip predecessor. A stronger printed face adds no Echo premium. |
-| Full-HP strike, After Burn | 55% of printed damage and 40% of the stated bonus, respectively. |
-| Burn, Weak, Heal | +1.5 per Burn or Weak stack and +1.4 per HP healed. |
-| Exert | −2 for losing a die on the next turn. |
+| Cantrip | Add the printed pips again for the extra activation on a roll. |
+| Burn and Self Burn | Sum up to three decaying ticks. Credit 85% of enemy damage and subtract 80% of self damage. |
+| Weak and Vulnerable | Count 2 per stack per expected target. |
+| Haste and Bypass | Add 3.5 for a repeat and 1.5 for ignoring a slot hazard. |
+| Anchor, Pair, Center, and Flank | Count 85%, 80%, 65%, and 65% of the stated bonus. Brace counts 110% for its ability to help both neighbors. |
+| Echo | Count 65% of the gap between printed pips and a 5-pip predecessor. |
+| Frenzy | Estimate 55% of printed pips for a threshold, 1.5 pips per required stack for Spend, and 2.5 stacks' worth for All. |
+| Exhaust and Exert | Subtract 1.5 and 2 respectively for losing future uses. |
 
-For example, Trail Sabre is 4 Damage plus 0.75 × 3 for Anchor, or 6.25 estimated pips against a 7-pip budget for a one-face common Left imprint. The estimate assumes a planned row with opportunities to activate conditional effects.
-
-Run `npm run balance -- items` for every imprint’s estimated face values, budget, and gain per roll. Use `npm run balance -- face orden-rally 1` to score an individual face with 1 printed pip. The same estimator covers camp upgrades and the other supported face effects in `scripts/face-value.ts`.
+`npm run balance -- starters [hero]` audits starter faces. `npm run balance -- items [hero]` shows face estimates, imprint budgets, and gain per roll. `npm run balance -- face <id> [pips]` scores an individual face. These estimates assume a deliberate player with opportunities to trigger combos.
 
 ## Development
 
