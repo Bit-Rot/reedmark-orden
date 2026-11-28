@@ -60,7 +60,7 @@ for (const hero of CHARACTERS.filter(hero => selectedHero ? hero.id === selected
   let chestVisits = 0;
 
   for (let seed = 1; seed <= runs; seed++) {
-    const state = newRun(variant, seed, hero.id);
+    const state = newRun(variant, seed, hero.id, variant === 'fixed' && ['orden', 'moth'].includes(hero.id));
     let lastEncounter = '';
     let seenCombat: typeof state.combat = null;
     let observedWave = 0;

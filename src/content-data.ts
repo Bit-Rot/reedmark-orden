@@ -13,12 +13,14 @@ export const DATA = { keywords, faces, dice, characters, items, relics, rooms } 
 
 declare const __ORDEN__: boolean;
 const standalone = typeof __ORDEN__ !== 'undefined' && __ORDEN__;
-const orden = DATA.characters.find(character => character.id === 'orden')!;
+const formationHeroes = ['orden', 'moth'];
+const heroes = formationHeroes.map(id => DATA.characters.find(character => character.id === id)!);
+const starterDice = new Set(heroes.flatMap(hero => hero.starterDice));
 const compiled = compileDb(standalone ? {
   ...DATA,
-  characters: [orden],
-  dice: DATA.dice.filter(die => orden.starterDice.includes(die.id)),
-  items: DATA.items.filter(item => item.rewardCharacter === orden.id),
+  characters: heroes,
+  dice: DATA.dice.filter(die => starterDice.has(die.id)),
+  items: DATA.items.filter(item => item.rewardCharacter && formationHeroes.includes(item.rewardCharacter)),
 } : DATA);
 for (const issue of compiled.issues) console.warn(`[data] ${issue.where}: ${issue.message}`);
 if (!compiled.characters.length) {

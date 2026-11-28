@@ -2,14 +2,19 @@
 
 [Play Orden on GitHub Pages](https://bit-rot.github.io/reedmark-orden/)
 
-Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Rot/reedmark-five). Take five dice through the hex campaign and permanently imprint their faces with rewards from fights, shops, and events.
+Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Rot/reedmark-five). Choose Orden or Moth, take five dice through the hex campaign, and permanently imprint their faces with rewards from fights, shops, and events. Moth brings back Lampheart and the original Burn, Frenzy, and sequencing catalogue.
 
 ## Playing a turn
 
-- Drag a rolled die to any open slot. The drop locks both its face and its slot. Each turn has two base rerolls. Reroll changes the dice still on the battlefield. With a keyboard, focus a loose die and press **1–5**.
-- Choose an enemy after placing an attack. Select the committed die again to change its target. Untargeted attacks start with the first living enemy, and attacks aimed at a defeated enemy fall back to a living one.
-- **Resolve** plays the committed row from slot 1 to 5. Empty slots are skipped and dice left on the battlefield are unused. Enemy actions then resolve in their displayed order. Their slot numbers appear both above each enemy and in the Enemy actions row.
-- Block goes into the usual shared pool. If a die makes Block directly across from an enemy attack, it also absorbs up to 2 extra damage from that attack. The slot preview shows this bonus separately. Enemy Damage faces deal +2 in cycle 2 and +5 in cycle 3.
+- Drag a rolled die into the row to keep it through rerolls. Move it to another slot, swap it with another die, or take it back out before committing. With a keyboard, focus a die and press **1–5**. Each turn starts with two base rerolls.
+- **Commit** fills open slots with the remaining dice and locks the row. Tap a committed die to play an untargeted face or choose its target. You can also drag a targeted die onto its target. Play in any order and end the turn when ready.
+- Enemy indicators sit above the enemy that will use them. Ordinary attacks and Block affect the usual HP and Block pools. A number on an indicator identifies a particular slot threatened by an ability.
+
+## Enemy hazards
+
+- Slot hazards can deal damage when played into, forbid play, reduce pips, petrify the played face, or replace it with a self-damage cantrip. The enemy shows which slot it picked before you commit. Some hazards favor the middle or ends. Others pick any slot.
+- Some enemies target a die directly and can petrify or corrupt several faces or add Pain. Petrified faces are blank for the fight. Corrupted faces hurt you when rolled. A Pain face hurts you when played.
+- Intercept grants Block in a slot targeted by a hazard. Ordinary incoming damage is absorbed by your shared Block.
 
 ## Orden’s dice
 
@@ -17,15 +22,15 @@ Each starter die has 4 pips on Left, 3 on Mid, 2 on Top and Bottom, and 1 on Rig
 
 | Keyword | What placement changes |
 | --- | --- |
-| Haste | The next slot’s die resolves its effects twice. A gap or blank ends the link. Growth and play history count the die once. |
+| Haste | Play Haste first. The unspent die immediately to its right resolves twice when played. Growth and play history count the die once. |
 | Brace | Gives +2 Block to each adjacent die that makes Block. Both sides can support the same die. |
 | Pair | Adds +2 to the primary effect if either neighbor has the same primary effect type. |
 | Anchor | Adds its bonus to the primary effect in slot 1 or 5. Most imprint faces get +3. |
 | Center | Adds +3 to the primary effect in slot 3. |
 | Flank | Adds +3 between a Damage die and a Block die. Two-Front Standard raises this to +4 and adds Pair. |
-| Intercept | Adds +2 Block across from a living enemy’s attack, on top of the normal slot-matching rule. |
+| Intercept | Adds +2 Block in a slot targeted by a living enemy’s hazard. |
 
-The 20 imprints are spread across 7 common, 8 uncommon, and 5 rare rewards. March Whistle and Relay Lantern build around Haste. Rank Pin, Wedge Blade, and Two-Front Standard reward connected formations. Watch Plate and Gatehouse support defenses that answer the enemy row. Mirror Buckle, Hearth Nail, and Point Banner bring back Echo, After Burn, and Full-HP strikes from Moth’s sequencing kit.
+The 20 imprints are spread across 7 common, 8 uncommon, and 5 rare rewards. March Whistle and Relay Lantern build around Haste. Rank Pin, Wedge Blade, and Two-Front Standard reward connected formations. Watch Plate and Gatehouse support defenses that answer slot hazards. Mirror Buckle, Hearth Nail, and Point Banner bring back Echo, After Burn, and Full-HP strikes from Moth’s sequencing kit.
 
 The complete [imprint table](docs/Items.md) and [face definitions](docs/Dice%20Faces.md) are generated from `data/items.json` and `data/faces.json`. Orden’s five starting dice are in `data/dice.json`.
 
@@ -43,7 +48,7 @@ A Damage or Block pip counts as 1. An imprint targets roughly twice the starter 
 | Burn, Weak, Heal | +1.5 per Burn or Weak stack and +1.4 per HP healed. |
 | Exert | −2 for losing a die on the next turn. |
 
-For example, Trail Sabre is 4 Damage plus 0.75 × 3 for Anchor, or 6.25 estimated pips against a 7-pip budget for a one-face common Left imprint. The estimate assumes a planned row and excludes matched Block, which every Block face can earn.
+For example, Trail Sabre is 4 Damage plus 0.75 × 3 for Anchor, or 6.25 estimated pips against a 7-pip budget for a one-face common Left imprint. The estimate assumes a planned row with opportunities to activate conditional effects.
 
 Run `npm run balance -- items` for every imprint’s estimated face values, budget, and gain per roll. Use `npm run balance -- face orden-rally 1` to score an individual face with 1 printed pip. The same estimator covers camp upgrades and the other supported face effects in `scripts/face-value.ts`.
 
@@ -59,6 +64,6 @@ npm test
 npm run build:orden
 ```
 
-Add `?seed=231` to replay the same start in a separate, unsaved run. Use `npm run balance -- 24 fixed cautious` for seeded Orden campaign simulations. Install Playwright Chromium with `npx playwright install --with-deps chromium`, then run `npm run test:browser -- tests/browser/orden.spec.ts`.
+Add `?seed=231` to replay the same start in a separate, unsaved run. Use `npm run balance -- 24 fixed cautious` for seeded Orden campaign simulations, or append `moth` to simulate Moth. Install Playwright Chromium with `npx playwright install --with-deps chromium`, then run `npm run test:browser -- tests/browser/orden.spec.ts`.
 
 Run `npm run docs` after editing the catalogue. GitHub Actions builds and publishes `dist/orden` to GitHub Pages from `main`.

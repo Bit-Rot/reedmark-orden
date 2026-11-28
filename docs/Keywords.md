@@ -176,12 +176,12 @@
 
 ## Row position
 
-| Keyword          | Rule text                                                                                     | Applies to | Implemented | Notes       |
-| ---------------- | --------------------------------------------------------------------------------------------- | ---------- | ----------- | ----------- |
-| `haste`          | The die in the immediately following slot resolves twice. An empty or blank slot stops Haste. | PIPS_ONLY  | implemented | Orden only. |
-| `brace X`        | Give both adjacent dice +X Block if they have Block.                                          | PIPS_ONLY  | implemented | Orden only. |
-| `neighborPair X` | Pair. Gain +X to the main effect if either adjacent die has the same primary effect type.     | PIPS_ONLY  | implemented | Orden only. |
-| `anchor X`       | Gain +X to the main effect in slot 1 or 5.                                                    | PIPS_ONLY  | implemented | Orden only. |
-| `centered X`     | Gain +X to the main effect in slot 3.                                                         | PIPS_ONLY  | implemented | Orden only. |
-| `flank X`        | Gain +X to the main effect between a Damage die and a Block die.                              | PIPS_ONLY  | implemented | Orden only. |
-| `intercept X`    | Gain +X Block if a living enemy attacks in this slot.                                         | PIPS_ONLY  | implemented | Orden only. |
+| Keyword          | Rule text                                                                                 | Applies to | Implemented | Notes       |
+| ---------------- | ----------------------------------------------------------------------------------------- | ---------- | ----------- | ----------- |
+| `haste`          | When you play this die, the unspent die in the next slot resolves twice when played.      | PIPS_ONLY  | implemented | Orden only. |
+| `brace X`        | Give both adjacent dice +X Block if they have Block.                                      | PIPS_ONLY  | implemented | Orden only. |
+| `neighborPair X` | Pair. Gain +X to the main effect if either adjacent die has the same primary effect type. | PIPS_ONLY  | implemented | Orden only. |
+| `anchor X`       | Gain +X to the main effect in slot 1 or 5.                                                | PIPS_ONLY  | implemented | Orden only. |
+| `centered X`     | Gain +X to the main effect in slot 3.                                                     | PIPS_ONLY  | implemented | Orden only. |
+| `flank X`        | Gain +X to the main effect between a Damage die and a Block die.                          | PIPS_ONLY  | implemented | Orden only. |
+| `intercept X`    | Gain +X Block if a living enemy is targeting this slot with a slot hazard.                | PIPS_ONLY  | implemented | Orden only. |

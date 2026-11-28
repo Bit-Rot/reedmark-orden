@@ -20,6 +20,8 @@ export function estimateFaceValue(face: Face): number {
       case 'seep': return pips * 1.75 * extraTargets;
       case 'burn': return pips * 1.5 * extraTargets;
       case 'selfBurn': return pips * -1.5;
+      case 'selfDamage':
+      case 'pain': return -pips;
       case 'weak': return pips * 1.5 * extraTargets;
       case 'vulnerable': return pips * 1.25 * extraTargets;
       case 'boost': return pips * .85;
@@ -52,6 +54,7 @@ export function estimateFaceValue(face: Face): number {
       case 'frenzyAll': return pips * 1.25;
       case 'pair': return primary * .4;
       case 'trio': return primary * .3;
+      case 'petrified':
       case 'blank': return 0;
     }
   }
