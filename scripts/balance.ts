@@ -1,9 +1,44 @@
-import { CHARACTERS } from '../src/content.ts';
+import { CHARACTERS, DATA, ITEMS } from '../src/content.ts';
+import { compileFace } from '../src/data/runtime.ts';
 import { bossDue, explorationDistance } from '../src/campaign-map.ts';
 import { currentRoom, newRun } from '../src/game.ts';
 import type { Variant } from '../src/model.ts';
 import { act, MAP_POLICIES, takeMapTurn, takeReward } from './policy.ts';
 import type { MapPolicy } from './policy.ts';
+import { estimateFaceValue, estimateImprint } from './face-value.ts';
+
+if (process.argv[2] === 'face') {
+  const [, , , id, printed] = process.argv;
+  const face = DATA.faces.find(candidate => candidate.id === id);
+  const pips = printed === undefined ? undefined : Number(printed);
+  if (!face || (pips !== undefined && (!Number.isInteger(pips) || pips < 0))) {
+    console.error('Usage: npm run balance -- face <face-id> [printed-pips]');
+    process.exit(1);
+  }
+  const issues: Parameters<typeof compileFace>[2] = [];
+  const compiled = compileFace(face, pips, issues);
+  if (issues.length) {
+    for (const issue of issues) console.error(issue.message);
+    process.exit(1);
+  }
+  console.log(`${id}: ${estimateFaceValue(compiled).toFixed(2)} estimated pips`);
+  process.exit(0);
+}
+
+if (process.argv[2] === 'items') {
+  console.table(Object.values(ITEMS).filter(item => item.rewardCharacter === 'orden').map(item => {
+    const report = estimateImprint(item);
+    return {
+      Imprint: item.name,
+      Rarity: item.rarity,
+      'Face pips (target)': report.faces.map(face => `${face.slot} ${face.estimate.toFixed(1)} (${face.target.toFixed(1)})`).join(', '),
+      Total: report.estimate.toFixed(1),
+      Budget: report.budget.toFixed(1),
+      'Gain per roll': report.gainPerRoll.toFixed(2),
+    };
+  }));
+  process.exit(0);
+}
 
 const runs = Number(process.argv[2] ?? 96);
 const variant: Variant = process.argv[3] === 'pool' ? 'pool' : 'fixed';

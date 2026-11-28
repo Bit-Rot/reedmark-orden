@@ -832,7 +832,7 @@
         ],
         "op": "setFace",
         "face": "orden-anchor-cut",
-        "pips": 3
+        "pips": 4
       }
     ],
     "implemented": "implemented"
@@ -850,7 +850,7 @@
         ],
         "op": "setFace",
         "face": "orden-pair-cut",
-        "pips": 3
+        "pips": 4
       },
       {
         "target": [
@@ -858,7 +858,7 @@
         ],
         "op": "setFace",
         "face": "orden-pair-block",
-        "pips": 2
+        "pips": 3
       }
     ],
     "implemented": "implemented"
@@ -876,7 +876,7 @@
         ],
         "op": "setFace",
         "face": "orden-intercept",
-        "pips": 3
+        "pips": 2
       },
       {
         "target": [
@@ -884,7 +884,7 @@
         ],
         "op": "setFace",
         "face": "orden-brace-block",
-        "pips": 2
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -894,15 +894,15 @@
     "name": "March Whistle",
     "rewardCharacter": "orden",
     "rarity": "common",
-    "description": "Two light faces with Haste. Save room to their right.",
+    "description": "Set up a Pair strike or give the die to the right Haste from a light Block face.",
     "effects": [
       {
         "target": [
           "right"
         ],
         "op": "setFace",
-        "face": "orden-haste-cut",
-        "pips": 2
+        "face": "orden-pair-cut",
+        "pips": 1
       },
       {
         "target": [
@@ -928,7 +928,7 @@
         ],
         "op": "setFace",
         "face": "orden-kindle",
-        "pips": 3
+        "pips": 4
       },
       {
         "target": [
@@ -936,7 +936,7 @@
         ],
         "op": "setFace",
         "face": "orden-follow-cut",
-        "pips": 2
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -954,7 +954,7 @@
         ],
         "op": "setFace",
         "face": "orden-pivot-cut",
-        "pips": 3
+        "pips": 2
       },
       {
         "target": [
@@ -962,7 +962,7 @@
         ],
         "op": "setFace",
         "face": "orden-pivot-block",
-        "pips": 2
+        "pips": 6
       }
     ],
     "implemented": "implemented"
@@ -972,7 +972,7 @@
     "name": "Smoke Screen",
     "rewardCharacter": "orden",
     "rarity": "common",
-    "description": "Weaken an enemy or plug an exposed end with Anchor Block.",
+    "description": "Weaken an enemy or raise a light Block.",
     "effects": [
       {
         "target": [
@@ -987,7 +987,7 @@
           "rightmost"
         ],
         "op": "setFace",
-        "face": "orden-anchor-block",
+        "face": "block",
         "pips": 2
       }
     ],
@@ -1006,7 +1006,7 @@
         ],
         "op": "setFace",
         "face": "orden-brace-cut",
-        "pips": 4
+        "pips": 6
       },
       {
         "target": [
@@ -1014,7 +1014,7 @@
         ],
         "op": "setFace",
         "face": "orden-flank-block",
-        "pips": 3
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1032,7 +1032,7 @@
         ],
         "op": "setFace",
         "face": "orden-echo-cut",
-        "pips": 4
+        "pips": 6
       },
       {
         "target": [
@@ -1058,7 +1058,7 @@
         ],
         "op": "setFace",
         "face": "orden-opening-cut",
-        "pips": 4
+        "pips": 3
       },
       {
         "target": [
@@ -1066,7 +1066,7 @@
         ],
         "op": "setFace",
         "face": "orden-follow-cut",
-        "pips": 3
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1084,7 +1084,7 @@
         ],
         "op": "setFace",
         "face": "orden-riposte",
-        "pips": 3
+        "pips": 1
       },
       {
         "target": [
@@ -1092,7 +1092,7 @@
         ],
         "op": "setFace",
         "face": "orden-pair-block",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1102,7 +1102,7 @@
     "name": "Wedge Blade",
     "rewardCharacter": "orden",
     "rarity": "uncommon",
-    "description": "A Damage die and a Block die unlock a strong Flank face.",
+    "description": "A light Flank strike rewards a mixed line, and a heavy Pair strike rewards a Damage neighbor.",
     "effects": [
       {
         "target": [
@@ -1110,7 +1110,7 @@
         ],
         "op": "setFace",
         "face": "orden-flank-cut",
-        "pips": 4
+        "pips": 1
       },
       {
         "target": [
@@ -1118,7 +1118,7 @@
         ],
         "op": "setFace",
         "face": "orden-pair-cut",
-        "pips": 3
+        "pips": 7
       }
     ],
     "implemented": "implemented"
@@ -1136,7 +1136,7 @@
         ],
         "op": "setFace",
         "face": "orden-field-medic",
-        "pips": 3
+        "pips": 4
       },
       {
         "target": [
@@ -1144,7 +1144,7 @@
         ],
         "op": "setFace",
         "face": "orden-brace-block",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1162,7 +1162,7 @@
         ],
         "op": "setFace",
         "face": "orden-signal-fire",
-        "pips": 2
+        "pips": 1
       },
       {
         "target": [
@@ -1170,7 +1170,7 @@
         ],
         "op": "setFace",
         "face": "orden-pivot-block",
-        "pips": 3
+        "pips": 2
       }
     ],
     "implemented": "implemented"
@@ -1188,7 +1188,7 @@
         ],
         "op": "setFace",
         "face": "orden-heavy-anchor",
-        "pips": 5
+        "pips": 8
       },
       {
         "target": [
@@ -1196,7 +1196,7 @@
         ],
         "op": "setFace",
         "face": "orden-pair-cut",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1214,7 +1214,7 @@
         ],
         "op": "setFace",
         "face": "orden-gate",
-        "pips": 4
+        "pips": 3
       },
       {
         "target": [
@@ -1222,7 +1222,7 @@
         ],
         "op": "setFace",
         "face": "orden-keystone",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1239,16 +1239,16 @@
           "right"
         ],
         "op": "setFace",
-        "face": "orden-crosscut",
-        "pips": 4
+        "face": "orden-flank-block",
+        "pips": 1
       },
       {
         "target": [
           "top"
         ],
         "op": "setFace",
-        "face": "orden-flank-block",
-        "pips": 4
+        "face": "orden-crosscut",
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1266,7 +1266,7 @@
         ],
         "op": "setFace",
         "face": "orden-signal-fire",
-        "pips": 3
+        "pips": 5
       },
       {
         "target": [
@@ -1274,7 +1274,7 @@
         ],
         "op": "setFace",
         "face": "orden-rally",
-        "pips": 3
+        "pips": 2
       },
       {
         "target": [
@@ -1282,7 +1282,7 @@
         ],
         "op": "setFace",
         "face": "orden-follow-cut",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"
@@ -1300,22 +1300,22 @@
         ],
         "op": "setFace",
         "face": "orden-echo-cut",
-        "pips": 5
+        "pips": 7
       },
       {
         "target": [
           "right"
         ],
         "op": "setFace",
-        "face": "orden-echo-block",
-        "pips": 4
+        "face": "orden-brace-cut",
+        "pips": 1
       },
       {
         "target": [
           "top"
         ],
         "op": "setFace",
-        "face": "orden-brace-cut",
+        "face": "orden-echo-block",
         "pips": 4
       }
     ],
@@ -1326,23 +1326,23 @@
     "name": "Breakwater",
     "rewardCharacter": "orden",
     "rarity": "rare",
-    "description": "Take an end with a heavy strike or combine Intercept with Block from a riposte.",
+    "description": "Trade next turn for a heavy Anchor strike, claim an edge with Anchor Block, or Intercept with a riposte.",
     "effects": [
       {
         "target": [
           "left"
         ],
         "op": "setFace",
-        "face": "orden-anchor-block",
-        "pips": 4
+        "face": "orden-heavy-anchor",
+        "pips": 9
       },
       {
         "target": [
           "rightmost"
         ],
         "op": "setFace",
-        "face": "orden-heavy-anchor",
-        "pips": 6
+        "face": "orden-anchor-block",
+        "pips": 1
       },
       {
         "target": [
@@ -1350,7 +1350,7 @@
         ],
         "op": "setFace",
         "face": "orden-riposte",
-        "pips": 4
+        "pips": 1
       }
     ],
     "implemented": "implemented"

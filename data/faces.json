@@ -1141,5 +1141,21 @@
     "image": "face-art/library/leaf.webp",
     "notes": "",
     "status": "active"
+  },
+  {
+    "id": "orden-signal-anchor",
+    "targeting": "singleEnemy",
+    "keywords": [
+      {
+        "keyword": "damage"
+      },
+      {
+        "keyword": "anchor",
+        "x": 2
+      }
+    ],
+    "image": "face-art/library/axe.webp",
+    "notes": "Starter positional face.",
+    "status": "active"
   }
 ]

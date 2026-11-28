@@ -12,6 +12,7 @@ import type { Combat, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, In
 export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value: 0 }], ...(BLANK_IMAGE ? { image: BLANK_IMAGE } : {}) };
 const BLANK = BLANK_FACE;
 export const BASE_REROLLS = 3;
+export const baseRerolls = (state: Pick<State, 'character'>): number => isOrden(state) ? 2 : BASE_REROLLS;
 const ORDEN_ATTACK_BONUS = [0, 2, 5] as const;
 const SHOP_ROOM = ROOMS.findIndex(room => room.type === 'shop');
 const encounterIndex = (room: number) => room > SHOP_ROOM ? room - 1 : room;
@@ -128,6 +129,12 @@ export function restoreSave(data: unknown, variant: Variant, allowLinearFixed = 
     data = { ...data, version: 5, room: data.room >= SHOP_ROOM ? data.room + 1 : data.room };
   }
   if (!isSave(data, variant)) return null;
+  if (isOrden(data) && data.phase === 'battle' && data.combat && data.combat.baseRerolls === undefined) {
+    const limit = baseRerolls(data);
+    // Older Orden saves have one more base reroll. Preserve rolls already spent and relic bonuses.
+    data.combat.rerolls = Math.max(0, data.combat.rerolls - (BASE_REROLLS - limit));
+    data.combat.baseRerolls = limit;
+  }
   const room = currentRoom(data);
   const bossReward = !!data.map && room.type === 'battle' && room.rank === 'boss';
   return !bossReward && data.phase === 'reward' && data.offers.some(isRareOffer) ? replaceRareOffers(data) : data;
@@ -213,7 +220,7 @@ function enterRoom(state: State): void {
     state.phase = 'battle';
     state.combatRng = step((state.seed ^ Math.imul(battleNumber(state), 0x90ad)) >>> 0);
     state.combat = {
-      turn: 0, phase: 'roll', rerolls: BASE_REROLLS, enemies, intents: [], rolls: [], bag: [], guard: 0, ward: 0, exerted: {}, grown: {}, previous: null, events: [],
+      turn: 0, phase: 'roll', rerolls: baseRerolls(state), enemies, intents: [], rolls: [], bag: [], guard: 0, ward: 0, exerted: {}, grown: {}, previous: null, events: [],
     };
     if (starterRelicFor(state)?.effect === 'frenzyOnDamage') state.combat.frenzy = 0;
     startTurn(state, room, state.combat);
@@ -257,8 +264,11 @@ function startTurn(state: State, room: Encounter, combat: Combat): void {
   combat.previous = null;
   delete combat.sequence;
   combat.phase = 'roll';
-  combat.rerolls = BASE_REROLLS;
-  if (isOrden(state)) combat.formation = Array.from({ length: FORMATION_SIZE }, () => null);
+  combat.rerolls = baseRerolls(state);
+  if (isOrden(state)) {
+    combat.baseRerolls = combat.rerolls;
+    combat.formation = Array.from({ length: FORMATION_SIZE }, () => null);
+  }
   combat.guard = combat.ward;
   combat.ward = 0;
   startRelicTurn(state, combat);

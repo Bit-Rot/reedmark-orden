@@ -145,6 +145,8 @@ export interface Combat {
   turn: number;
   phase: 'roll' | 'play';
   rerolls: number;
+  /** Base limit when this Orden turn started, before relic bonuses. Old saves omit it. */
+  baseRerolls?: number;
   enemies: Enemy[];
   intents: Intent[];
   rolls: Roll[];

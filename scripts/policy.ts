@@ -4,18 +4,16 @@ import { DICE, RELICS } from '../src/content.ts';
 import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, formationPreview, incoming, placeDie,
   offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets } from '../src/game.ts';
 import { isOrden } from '../src/model.ts';
-import type { Face, Part, Roll, Slot, State, Target } from '../src/model.ts';
-
-const POSITION_WEIGHTS: Partial<Record<Part['kind'], number>> = {
-  haste: 2.3, brace: 1.1, neighborPair: 1.3, anchor: 1.6, centered: 1.2, flank: 1.5, intercept: 1.3,
-};
+import { estimateFaceValue } from './face-value.ts';
+import type { Face, Roll, Slot, State, Target } from '../src/model.ts';
 
 function weight(face: Face): number {
-  return face.parts.reduce((sum, part) => sum + (POSITION_WEIGHTS[part.kind] ?? part.value * (part.count ?? 1)
-    * (part.kind === 'hit' ? 1 : part.kind === 'guard' ? .90 : part.kind === 'seep' ? 1.4 : part.kind === 'ward' ? .8 : .96)),
+  return face.parts.reduce((sum, part) => sum + part.value * (part.count ?? 1)
+    * (part.kind === 'hit' ? 1 : part.kind === 'guard' ? .90 : part.kind === 'seep' ? 1.4 : part.kind === 'ward' ? .8 : .96),
   (face.salvage ?? 0) * .35);
 }
-const strength = (faces: Face[]) => faces.reduce((sum, face) => sum + weight(face), 0) / faces.length;
+const strength = (faces: Face[], score: (face: Face) => number) =>
+  faces.reduce((sum, face) => sum + score(face), 0) / faces.length;
 
 
 export type Command =
@@ -72,6 +70,8 @@ export function takeReward(s: State, commands?: Command[]): void {
   const choices: { score: number; index: number; id: string | undefined; slot?: Slot }[] = [];
   const room = currentRoom(s);
   const shopping = room.type === 'shop';
+  const ordered = isOrden(s);
+  const scoreFace = ordered ? estimateFaceValue : weight;
   for (const [index, offer] of s.offers.entries()) {
     const event = eventChoiceFor(s, index);
     const before = choices.length;
@@ -90,16 +90,17 @@ export function takeReward(s: State, commands?: Command[]): void {
       const bonus: Record<string, number> = { cleave: 1.2, cantrip: 1, inspired: .4, growth: .6 };
       for (const { dieId, slot } of upgradeTargets(s, offer)) {
         const die = s.dice.find(d => d.id === dieId)!;
-        const gain = weight(previewUpgrade(die, slot, offer)!) - weight(faceFor(die, slot)) + (bonus[offer.keyword] ?? 0);
+        const gain = scoreFace(previewUpgrade(die, slot, offer)!) - scoreFace(faceFor(die, slot))
+          + (ordered ? 0 : bonus[offer.keyword] ?? 0);
         choices.push({ score: gain, index, id: dieId, slot });
       }
     } else if (offer.kind === 'add') {
-      choices.push({ score: strength(Object.values(DICE[offer.id].faces)) - 3.5 - Math.max(0,s.dice.length - 10) * .5, index, id: undefined });
+      choices.push({ score: strength(Object.values(DICE[offer.id].faces), scoreFace) - 3.5 - Math.max(0,s.dice.length - 10) * .5, index, id: undefined });
     } else for (const die of offerTargets(s, offer)) {
-      const before = strength(Object.values(facesFor(die)));
+      const before = strength(Object.values(facesFor(die)), scoreFace);
       const after = previewDie(s, offer, die);
       const bonus = room.type === 'battle' && room.rank === 'boss' ? .8 : 0;
-      choices.push({ score: (after ? strength(Object.values(facesFor(after))) - before : 4.9 - before) + bonus, index, id: die.id });
+      choices.push({ score: (after ? strength(Object.values(facesFor(after)), scoreFace) - before : 4.9 - before) + bonus, index, id: die.id });
     }
     if (event) {
       const cost = (event.gold ?? 0) * .045 + (event.hp ?? 0) * (s.hp < 16 ? .23 : .11);
@@ -159,12 +160,12 @@ function actOrden(state: State, commands?: Command[]): void {
   };
   let plan = bestFormation(state);
   while (combat.rerolls && plan.length) {
-    const min = combat.rerolls === 1 ? 3.1 : 4;
+    const min = combat.rerolls === 1 ? 3 : 4;
     for (const entry of plan) {
       const roll = combat.rolls.find(candidate => candidate.dieId === entry.id)!;
       const face = rollFace(state, roll);
       const block = face.parts[0].kind === 'guard';
-      if (weight(face) >= min && (!block || combat.intents[entry.position]?.move === 'hit')) place(entry);
+      if (estimateFaceValue(face) >= min && (!block || combat.intents[entry.position]?.move === 'hit')) place(entry);
     }
     if (!reroll(state)) break;
     commands?.push({ action: 'reroll' });

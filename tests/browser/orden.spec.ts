@@ -45,7 +45,7 @@ test('drag locks arbitrary slots, click does not place, aim and reroll preserve 
   await die(page, 'd0').click();
   await expect(die(page, 'd0')).toHaveAttribute('data-world-die', 'd0');
   await mouseDrag(page, die(page, 'd0'), slot(page, 4));
-  await expect(slot(page, 4).locator(die(page, 'd0'))).toHaveAccessibleName(/5 Damage/);
+  await expect(slot(page, 4).locator(die(page, 'd0'))).toHaveAccessibleName(/4 Damage/);
   await page.locator('[data-actor="gnat-b"]').click();
   await expect(slot(page, 4).locator(die(page, 'd0'))).toHaveAccessibleName(/aiming at Mire Gnat/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('reedmark:orden:v1')!).combat.formation[4].targetId)).toBe('gnat-b');
@@ -59,7 +59,7 @@ test('drag locks arbitrary slots, click does not place, aim and reroll preserve 
   await expect(slot(page, 1).locator(die(page, 'd2'))).toHaveAccessibleName(/4 Block/);
   await expect(page.getByRole('img', { name: /Slot 2.*2 matched Block/ })).toBeVisible();
 
-  for (let count = 3; count > 0; count--) await page.getByRole('button', { name: `Reroll, ${count} left` }).click();
+  for (let count = 2; count > 0; count--) await page.getByRole('button', { name: `Reroll, ${count} left` }).click();
   await expect(page.getByRole('button', { name: 'Reroll, 0 left' })).toBeDisabled();
   await page.reload();
   await expect(slot(page, 4).locator(die(page, 'd0'))).toBeVisible();
@@ -87,7 +87,7 @@ test('tap leaves a die loose and a touch drag seats it on a narrow phone', async
     const source = die(page, 'd2');
     await source.tap();
     await expect(source).toHaveAttribute('data-world-die', 'd2');
-    await expect(page.getByRole('tooltip')).toContainText('when a living enemy attacks in this slot');
+    await expect(page.getByRole('tooltip')).toContainText('Absorbs incoming damage this turn');
     const start = await center(source);
     const end = await center(slot(page, 1));
     const session = await context.newCDPSession(page);

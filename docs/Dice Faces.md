@@ -79,3 +79,4 @@ These dice faces are active and intended to be enabled and implemented in-game.
 | `orden-keystone`       | Self         | {block}<br>{centered 3}<br>{brace 2}      | <img src="../public/face-art/library/buckler.webp" width="48" alt="orden-keystone">         |                              |
 | `orden-heavy-anchor`   | Single Enemy | {damage}<br>{anchor 3}<br>{exert}         | <img src="../public/face-art/library/axe.webp" width="48" alt="orden-heavy-anchor">         |                              |
 | `orden-field-medic`    | Self         | {heal}                                    | <img src="../public/face-art/library/leaf.webp" width="48" alt="orden-field-medic">         |                              |
+| `orden-signal-anchor`  | Single Enemy | {damage}<br>{anchor 2}                    | <img src="../public/face-art/library/axe.webp" width="48" alt="orden-signal-anchor">        | Starter positional face.     |

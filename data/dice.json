@@ -281,19 +281,15 @@
     "name": "Edge",
     "faces": [
       {
-        "face": "orden-anchor-cut",
-        "pips": 2
+        "face": "dmg",
+        "pips": 4
       },
       {
         "face": "dmg",
         "pips": 3
       },
       {
-        "face": "orden-pair-cut",
-        "pips": 2
-      },
-      {
-        "face": "orden-pivot-cut",
+        "face": "dmg",
         "pips": 2
       },
       {
@@ -301,8 +297,12 @@
         "pips": 2
       },
       {
+        "face": "dmg",
+        "pips": 1
+      },
+      {
         "face": "block",
-        "pips": 2
+        "pips": 1
       }
     ],
     "notes": "",
@@ -313,27 +313,27 @@
     "name": "File",
     "faces": [
       {
-        "face": "orden-pair-cut",
-        "pips": 2
+        "face": "dmg",
+        "pips": 4
       },
       {
         "face": "dmg",
         "pips": 3
       },
       {
-        "face": "orden-flank-cut",
+        "face": "dmg",
+        "pips": 2
+      },
+      {
+        "face": "block",
         "pips": 2
       },
       {
         "face": "dmg",
-        "pips": 3
+        "pips": 1
       },
       {
-        "face": "orden-kindle",
-        "pips": 2
-      },
-      {
-        "face": "orden-pair-block",
+        "face": "block",
         "pips": 1
       }
     ],
@@ -345,15 +345,15 @@
     "name": "Guard",
     "faces": [
       {
-        "face": "orden-intercept",
-        "pips": 2
+        "face": "block",
+        "pips": 4
       },
       {
         "face": "block",
         "pips": 3
       },
       {
-        "face": "orden-brace-block",
+        "face": "block",
         "pips": 2
       },
       {
@@ -362,10 +362,10 @@
       },
       {
         "face": "block",
-        "pips": 2
+        "pips": 1
       },
       {
-        "face": "orden-pivot-block",
+        "face": "dmg",
         "pips": 1
       }
     ],
@@ -377,12 +377,8 @@
     "name": "Shield",
     "faces": [
       {
-        "face": "orden-anchor-block",
-        "pips": 1
-      },
-      {
-        "face": "orden-pair-block",
-        "pips": 2
+        "face": "block",
+        "pips": 4
       },
       {
         "face": "block",
@@ -393,12 +389,16 @@
         "pips": 2
       },
       {
-        "face": "orden-brace-block",
+        "face": "block",
         "pips": 2
       },
       {
-        "face": "orden-intercept",
-        "pips": 2
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "block",
+        "pips": 1
       }
     ],
     "notes": "",
@@ -409,19 +409,15 @@
     "name": "Signal",
     "faces": [
       {
-        "face": "orden-haste-cut",
-        "pips": 2
+        "face": "dmg",
+        "pips": 4
       },
       {
-        "face": "dmg",
+        "face": "block",
         "pips": 3
       },
       {
-        "face": "orden-rally",
-        "pips": 1
-      },
-      {
-        "face": "orden-echo-cut",
+        "face": "orden-signal-anchor",
         "pips": 2
       },
       {
@@ -429,8 +425,12 @@
         "pips": 2
       },
       {
-        "face": "orden-kindle",
-        "pips": 2
+        "face": "block",
+        "pips": 1
+      },
+      {
+        "face": "dmg",
+        "pips": 1
       }
     ],
     "notes": "",
