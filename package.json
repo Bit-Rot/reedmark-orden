@@ -5,7 +5,9 @@
   "type": "module",
   "engines": { "node": ">=22.12" },
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 4177 --strictPort",
+    "dev": "vite --mode orden --host 0.0.0.0 --port 4177 --strictPort",
+    "dev:fixed": "vite --host 0.0.0.0 --port 4177 --strictPort",
+    "build:orden": "vite build --mode orden",
     "build:fixed": "vite build --mode fixed",
     "build:pool": "vite build --mode pool",
     "check": "tsc --noEmit",

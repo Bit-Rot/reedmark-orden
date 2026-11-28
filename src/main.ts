@@ -1,34 +1,38 @@
 import './style.css';
 import './face-ui.css';
 import './campaign.css';
+import './formation.css';
 import { EVENTS } from './campaign-content.ts';
 import { campaignScreen } from './campaign-ui.ts';
 import { cycleAt } from './campaign-map.ts';
 import { CHARACTERS, DICE, FACE_IMAGE_PATHS, ITEMS, RELICS, ROOMS } from './content.ts';
-import { BASE_REROLLS, actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, restoreSave,
+import { BASE_REROLLS, actionPreview, aimPlacedDie, canPlaceDie, formationPreview, placeDie, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, restoreSave,
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, starterRelicFor } from './game.ts';
-import { SLOTS } from './model.ts';
+import { SLOTS, isOrden } from './model.ts';
 import type { Die, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
 import { EFFECTS, faceImageUrl, loadEffectImages, loadFaceImages } from './effects.ts';
 import { art, Battlefield } from './scene.ts';
 import { UPGRADE_INFO, button, caption, chips, effectChip, effectIcon, element, faceEmblem, FaceTooltips, faceNet, faceText, helpOn, itemNet, positionFloater, upgradeLabel } from './ui.ts';
 
 declare const __VARIANT__: Variant;
+declare const __ORDEN__: boolean;
 
 const requested = new URLSearchParams(location.search);
-const variant = import.meta.env.DEV && requested.get('mode') === 'pool' ? 'pool' : __VARIANT__;
+const variant = !__ORDEN__ && import.meta.env.DEV && requested.get('mode') === 'pool' && requested.get('character') !== 'orden'
+  ? 'pool' : __VARIANT__;
 const linearFixture = import.meta.env.DEV && requested.get('route') === 'linear';
 const makeRun = linearFixture ? newLinearRun : newRun;
 const seedParam = requested.get('seed');
 const seeded = seedParam !== null && /^\d{1,10}$/.test(seedParam);
 const characterParam = CHARACTERS.find(c => c.id === requested.get('character'))?.id;
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const saveKey = `reedmark:${variant}:v1`;
+const ordered = __ORDEN__ || characterParam === 'orden';
+const saveKey = `reedmark:${ordered ? 'orden' : variant}:v1`;
 const root = document.querySelector<HTMLElement>('#game')!;
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const view = document.querySelector<HTMLElement>('#interface')!;
 const announcer = document.querySelector<HTMLElement>('#announcer')!;
-const label = variant === 'fixed' ? 'Fixed Five' : 'Dice Pool';
+const label = ordered ? 'Orden' : variant === 'fixed' ? 'Fixed Five' : 'Dice Pool';
 document.title = `Reedmark · ${label}`;
 document.querySelector('main')!.setAttribute('aria-label', `Reedmark ${label}`);
 
@@ -43,7 +47,7 @@ function load(): State {
       let parsed: unknown;
       try { parsed = JSON.parse(raw); } catch { parsed = null; }
       const data = restoreSave(parsed, variant, linearFixture);
-      if (data) return data;
+      if (data && isOrden(data) === ordered) return data;
       if (variant === 'fixed' && !linearFixture) localStorage.removeItem(saveKey);
     }
   } catch {
@@ -161,6 +165,12 @@ function burnChip(stacks: number): HTMLElement {
   return status;
 }
 
+function combatEnemyName(enemy: { id: string; name: string }): string {
+  if (!ordered) return enemy.name;
+  const matches = state.combat?.enemies.filter(candidate => candidate.name === enemy.name) ?? [];
+  return matches.length > 1 ? `${enemy.name} ${matches.findIndex(candidate => candidate.id === enemy.id) + 1}` : enemy.name;
+}
+
 function worldLayer(): HTMLElement {
   const world = element('div', 'world');
   const combat = state.combat;
@@ -178,10 +188,11 @@ function worldLayer(): HTMLElement {
     ),
   ));
   world.append(self);
-  const intents = intentValues(combat);
+  const intents = ordered ? [] : intentValues(combat);
   for (const enemy of combat.enemies) {
     if (enemy.hp <= 0) continue;
-    const target = button(`actor-target actor-target--enemy actor-target--${enemy.sprite}`, 'target', `${enemy.name} ${enemy.hp} of ${enemy.maxHp} HP`);
+    const name = combatEnemyName(enemy);
+    const target = button(`actor-target actor-target--enemy actor-target--${enemy.sprite}`, 'target', `${name} ${enemy.hp} of ${enemy.maxHp} HP`);
     target.dataset.actor = enemy.id;
     target.dataset.targetKind = 'enemy';
     target.dataset.targetId = enemy.id;
@@ -195,7 +206,7 @@ function worldLayer(): HTMLElement {
       enemyIntents.append(pip);
     }
     target.append(enemyIntents, element('span', 'actor-caption',
-      element('strong', '', enemy.name),
+      element('strong', '', name),
       meter(enemy.hp, enemy.maxHp),
       element('span', 'enemy-hp', `${enemy.hp}/${enemy.maxHp}`,
         enemy.guard ? effectChip('guard', enemy.guard) : null,
@@ -214,7 +225,10 @@ function worldLayer(): HTMLElement {
     const face = rollFace(state, roll);
     const position = state.relics?.length ? shopSlotLabel[roll.slot] : '';
     const dieButton = button(`stage-cube tone-${identity.tone}`, 'die', position ? `${faceText(face)}, ${position}` : faceText(face),
-      element('span', 'world-face', faceEmblem(face)), position ? element('span', 'cube-tag', position) : null);
+      element('span', 'world-face', faceEmblem(face)), ordered
+        ? element('span', 'cube-tag formation-die-tag', chips(face), position ? element('small', '', position) : null)
+        : position ? element('span', 'cube-tag', position) : null);
+    if (ordered) dieButton.setAttribute('aria-description', 'Drag to an open slot, or press a number from 1 to 5.');
     dieButton.dataset.worldDie = roll.dieId;
     dieButton.dataset.die = roll.dieId;
     dieButton.dataset.inspectDie = roll.dieId;
@@ -225,9 +239,86 @@ function worldLayer(): HTMLElement {
   return world;
 }
 
+function ordenTray(combat: NonNullable<State['combat']>): HTMLElement {
+  const forecast = formationPreview(state)!;
+  const row = combat.formation!;
+  const intents = intentValues(combat);
+  const opposing = element('div', 'rack formation-intents');
+  opposing.setAttribute('role', 'group');
+  opposing.setAttribute('aria-label', 'Enemy actions in slot order');
+  const rack = element('div', 'rack formation-rack');
+  rack.setAttribute('role', 'group');
+  rack.setAttribute('aria-label', 'Your committed dice in slot order');
+  for (const [index, placement] of row.entries()) {
+    const intent = intents[index];
+    const action = intent?.active && intent.move !== 'wait' ? intent.move : 'wait';
+    const enemy = combat.enemies.find(candidate => candidate.id === intent?.owner);
+    const aligned = forecast.aligned[index];
+    const detail = action === 'wait' ? 'Wait' : `${enemy ? combatEnemyName(enemy) : ''} · ${intent.value} ${moveNames[action]}`;
+    const threat = element('div', `intent intent--${action}`,
+      element('span', 'formation-index', String(index + 1)),
+      action === 'wait' ? element('span', '', '·') : effectChip(moveIcons[action], intent.value),
+      aligned ? element('small', 'formation-match', `+${aligned}`) : null);
+    threat.title = detail + (aligned ? ` · ${aligned} matched Block` : '');
+    threat.setAttribute('aria-label', `Slot ${index + 1}, ${threat.title}`);
+    threat.setAttribute('role', 'img');
+    opposing.append(threat);
+
+    const slot = element('div', `socket${placement ? ' is-filled' : ''}`);
+    slot.dataset.socket = String(index);
+    slot.setAttribute('role', 'group');
+    slot.setAttribute('aria-label', `Slot ${index + 1}, ${placement ? 'committed' : 'open'}`);
+    const resolved = forecast.slots[index];
+    if (placement && resolved) {
+      const id = placement.dieId;
+      const face = resolved.face;
+      const target = combat.enemies.find(candidate => candidate.id === placement.targetId && candidate.hp > 0)
+        ?? (face.target === 'enemy' ? combat.enemies.find(candidate => candidate.hp > 0) : undefined);
+      const targetName = target ? combatEnemyName(target) : '';
+      const text = `Slot ${index + 1}, ${faceText(face, resolved.boost)}${resolved.repeat ? ', resolves twice' : ''}${targetName ? `, aiming at ${targetName}` : ''}`;
+      const seated = button(`seated tone-${DICE[owned(id).template].tone}`, 'die', text,
+        chips(face, resolved.boost),
+        target || resolved.repeat ? element('small', 'formation-target', resolved.repeat ? '×2 ' : '', targetName) : null);
+      seated.dataset.die = id;
+      seated.dataset.focus = id;
+      seated.dataset.inspectDie = id;
+      if (target) seated.setAttribute('aria-description', 'Choose an enemy to change the target.');
+      helpOn(seated, face, resolved.boost);
+      slot.append(seated);
+    } else {
+      slot.append(element('span', 'socket-seal', '◇'));
+    }
+    rack.append(slot);
+  }
+
+  const reserved = selected && row.find(slot => slot?.dieId === selected);
+  const hint = element('p', 'formation-hint', reserved
+    ? `Choose an enemy for slot ${row.indexOf(reserved) + 1}.`
+    : 'Drag dice into open slots. The row resolves left to right.');
+  const total = incoming(combat);
+  const aligned = forecast.aligned.reduce((sum, value) => sum + value, 0);
+  const readout = element('div', 'threat', caption(`Turn ${combat.turn}`),
+    element('span', 'threat-value', effectChip('hit', total), element('span', 'muted', ' / '),
+      effectChip('guard', forecast.guard + aligned)));
+  readout.setAttribute('aria-label', `Incoming ${total} Damage. ${forecast.guard} projected Block. ${aligned} matched Block. Forecast HP loss ${forecast.damage}.`);
+  readout.dataset.threat = 'true';
+  const re = button('control control--secondary', 'reroll', `Reroll, ${combat.rerolls} left`, 'Reroll',
+    element('kbd', '', String(combat.rerolls)));
+  re.disabled = rolling || !combat.rerolls || combat.rolls.every(roll => roll.held);
+  const resolve = button('control control--primary', 'end', 'Resolve turn', 'Resolve',
+    forecast.damage ? element('kbd', 'danger', `−${forecast.damage}`) : null);
+  resolve.disabled = rolling;
+  const panel = element('div', 'combat-tray formation-tray',
+    element('div', 'tray-controls', readout, element('div', 'commands', re, resolve)),
+    opposing, rack, hint);
+  panel.setAttribute('aria-busy', String(rolling));
+  return panel;
+}
+
 function tray(): HTMLElement | null {
   if (state.phase !== 'battle' || !state.combat) return null;
   const combat = state.combat;
+  if (ordered) return ordenTray(combat);
   const rack = element('div', 'rack');
   rack.dataset.hold = 'true';
   rack.setAttribute('aria-label', 'Dice sockets');
@@ -666,13 +757,16 @@ function renderLedger(): HTMLElement {
 }
 
 function renderSelect(): HTMLElement {
-  const choices = CHARACTERS.map(hero => {
+  const choices = CHARACTERS.filter(hero => (hero.id === 'orden') === ordered).map(hero => {
     const choice = button('control character-choice', 'character', `Play ${hero.name}`, element('strong', '', hero.name), element('small', '', hero.starterRelic?.name ?? `${hero.starterDice.length} starter dice`));
     choice.dataset.id = hero.id;
     return choice;
   });
   return element('div', 'overlay', element('section', 'sheet select',
-    element('h1', '', 'Choose your hero'), caption('Five dice to start'), element('div', 'character-list', ...choices)));
+    element('h1', '', ordered ? 'Orden' : 'Choose your hero'),
+    ordered ? element('p', 'menu-note', 'Arrange five dice against the enemy’s numbered actions. Block in a matching slot absorbs up to 2 extra damage.')
+      : caption('Five dice to start'),
+    element('div', 'character-list', ...choices)));
 }
 
 function renderMenu(): HTMLElement {
@@ -733,6 +827,7 @@ function positionWorld(): void {
 
 function render(animate: ReadonlySet<string> = new Set(), lead = 0): void {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : null;
+  view.toggleAttribute('data-orden', ordered);
   closeInspection();
   tooltips.hide();
   if (choosing) {
@@ -774,6 +869,19 @@ function paintedClear(): void {
 
 function paintTargets(id: string | null, pointed?: HTMLElement): void {
   paintedClear();
+  if (ordered) {
+    const targetId = state.combat?.formation?.find(slot => slot?.dieId === id)?.targetId;
+    for (const enemy of view.querySelectorAll<HTMLElement>('[data-target-kind="enemy"]')) {
+      enemy.classList.toggle('is-legal', !!id && !menu && !ledger);
+      enemy.classList.toggle('is-aimed', !!id && enemy.dataset.targetId === targetId);
+    }
+    for (const node of view.querySelectorAll<HTMLElement>('.seated[data-die]')) {
+      const aiming = node.dataset.die === id;
+      node.classList.toggle('is-selected', aiming);
+      node.setAttribute('aria-pressed', String(aiming));
+    }
+    return;
+  }
   const roll = id ? current(id) : undefined;
   const fullHealthStrike = roll && rollFace(state, roll).parts.some(part => part.kind === 'fullHealth');
   for (const node of view.querySelectorAll<HTMLElement>('[data-target-kind]')) {
@@ -1035,7 +1143,7 @@ function automaticTarget(face: Face): Target | null {
 /** Commits only when the last available reroll is spent. */
 function autoCommit(): boolean {
   const combat = state.combat;
-  if (rolling || state.phase !== 'battle' || !combat || combat.phase !== 'roll') return false;
+  if (ordered || rolling || state.phase !== 'battle' || !combat || combat.phase !== 'roll') return false;
   if (combat.rerolls > 0) return false;
   const turn = combat.turn;
   if (!commitRoll(state)) return false;
@@ -1048,6 +1156,13 @@ function toggleDie(id: string): void {
   const combat = state.combat;
   const roll = current(id);
   if (!combat || !roll || roll.used) return;
+  if (ordered) {
+    if (roll.held && rollFace(state, roll).target === 'enemy') {
+      selected = selected === id ? null : id;
+      render();
+    }
+    return;
+  }
   if (combat.phase === 'roll') {
     if (setHold(state, id, !roll.held)) {
       save();
@@ -1166,7 +1281,16 @@ view.addEventListener('click', event => {
   } else if (action === 'start-boss' && startBoss(state)) {
     transition('map', 0);
   } else if (action === 'die') toggleDie(node.dataset.die!);
-  else if (action === 'target' && selected) apply(selected, targetFor(node));
+  else if (action === 'target' && selected) {
+    const target = targetFor(node);
+    if (ordered) {
+      if (target.id && aimPlacedDie(state, selected, target.id)) {
+        selected = null;
+        save();
+        render();
+      }
+    } else apply(selected, target);
+  }
   else if (action === 'reroll') {
     const active = state.combat?.rolls.filter(roll => !roll.held).map(roll => roll.dieId) ?? [];
     if (reroll(state)) {
@@ -1243,10 +1367,25 @@ view.addEventListener('pointerdown', event => {
   const id = element.closest<HTMLElement>('[data-die]')?.dataset.die;
   let source: Drag['source'];
   if (item && state.phase === 'reward') source = { kind: 'item', index: Number(item.dataset.dragItem) };
-  else if (id && current(id) && !current(id)?.used) source = { kind: 'die', id };
+  else if (id && current(id) && !current(id)?.used && (!ordered || !current(id)?.held)) source = { kind: 'die', id };
   else return;
   drag = { source, pointer: event.pointerId, x: event.clientX, y: event.clientY, started: false };
 });
+
+function formationSlotAt(x: number, y: number, id: string): HTMLElement | undefined {
+  return document.elementsFromPoint(x, y).map(node => node.closest<HTMLElement>('[data-socket]'))
+    .find(node => node && canPlaceDie(state, id, Number(node.dataset.socket))) ?? undefined;
+}
+
+function commitPosition(id: string, index: number): void {
+  if (!placeDie(state, id, index)) return;
+  const roll = current(id)!;
+  selected = rollFace(state, roll).target === 'enemy'
+    && state.combat!.enemies.filter(enemy => enemy.hp > 0).length > 1 ? id : null;
+  save();
+  tell(`Committed ${dieLabel(id)} to slot ${index + 1}.`);
+  render();
+}
 
 function pointTarget(x: number, y: number, id: string): HTMLElement | undefined {
   return document.elementsFromPoint(x, y).map(node => node.closest<HTMLElement>('[data-target-kind]'))
@@ -1255,7 +1394,7 @@ function pointTarget(x: number, y: number, id: string): HTMLElement | undefined 
 
 document.addEventListener('pointermove', event => {
   if (!drag || drag.pointer !== event.pointerId) {
-    if (selected && !drag) paintTargets(selected, pointTarget(event.clientX, event.clientY, selected));
+    if (!ordered && selected && !drag) paintTargets(selected, pointTarget(event.clientX, event.clientY, selected));
     if (variant === 'fixed' && offerIndex !== null && !drag && event.pointerType !== 'touch') paintImprint(offerIndex, imprintAt(event.clientX, event.clientY));
     return;
   }
@@ -1281,6 +1420,9 @@ document.addEventListener('pointermove', event => {
   drag.ghost!.style.transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, -50%)`;
   if (drag.source.kind === 'item') {
     paintImprint(drag.source.index, imprintAt(event.clientX, event.clientY));
+  } else if (ordered) {
+    view.querySelector('.formation-drop')?.classList.remove('formation-drop');
+    formationSlotAt(event.clientX, event.clientY, drag.source.id)?.classList.add('formation-drop');
   } else {
     const isRack = document.elementsFromPoint(event.clientX, event.clientY).some(node => node.closest('[data-hold]'));
     view.dataset.overRack = '' + isRack;
@@ -1294,6 +1436,7 @@ function clearDrag(): Drag | null {
   drag = null;
   delete view.dataset.dragging;
   delete view.dataset.overRack;
+  view.querySelector('.formation-drop')?.classList.remove('formation-drop');
   if (previous?.source.kind === 'item') paintImprint(offerIndex, null);
   return previous;
 }
@@ -1309,6 +1452,11 @@ document.addEventListener('pointerup', event => {
     return;
   }
   const id = ready.source.id;
+  if (ordered) {
+    const slot = formationSlotAt(event.clientX, event.clientY, id);
+    if (slot) commitPosition(id, Number(slot.dataset.socket));
+    return;
+  }
   if (state.combat?.phase === 'roll') {
     const drop = document.elementsFromPoint(event.clientX, event.clientY);
     const inRack = drop.some(node => node.closest('[data-hold]'));
@@ -1341,13 +1489,21 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
+  if (ordered && !rolling && !menu && !ledger && !inspection && !drag && /^[1-5]$/.test(event.key)) {
+    const id = (document.activeElement as HTMLElement | null)?.dataset.worldDie;
+    if (id) {
+      event.preventDefault();
+      commitPosition(id, Number(event.key) - 1);
+    }
+    return;
+  }
   if (event.key !== 'Escape') return;
   tooltips.hide();
   if (inspection) { event.preventDefault(); closeInspection(true); return; }
   if (menu) { menu = false; confirmingAbandon = false; render(); }
   else if (ledger) { ledger = null; render(); }
   else if (offerIndex !== null) { offerIndex = null; rewardDie = null; render(); }
-  else { selected = null; clearDrag(); paintTargets(null); }
+  else { selected = null; clearDrag(); if (ordered) render(); else paintTargets(null); }
 });
 
 await Promise.all([loadEffectImages(), loadFaceImages(FACE_IMAGE_PATHS)]);

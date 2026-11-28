@@ -173,6 +173,8 @@ async function perform(page: Page, command: Command): Promise<void> {
     await action(page, 'start-boss').click();
   } else if (command.action === 'hold') {
     await die(page, command.id).click();
+  } else if (command.action === 'place') {
+    await drag(page, die(page, command.id), page.locator(`[data-socket="${command.position}"]`));
   } else if (command.action === 'play') {
     await die(page, command.id).click();
     const target = command.target;

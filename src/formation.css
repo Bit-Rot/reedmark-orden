@@ -1,0 +1,34 @@
+@layer game {
+  .formation-tray { width: min(510px, calc(100vw - 24px)); }
+  .formation-intents { margin-bottom: 4px; }
+  .formation-intents .intent {
+    position: relative; justify-content: flex-end; gap: 4px; padding-right: 5px;
+    min-height: 27px; box-shadow: none;
+  }
+  .formation-index {
+    position: absolute; left: 5px; color: #e8d0a3; font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .formation-intents .intent--wait { justify-content: center; opacity: .82; }
+  .formation-match { font-size: .65rem; color: #b8e2ec; }
+  .formation-intents .intent:has(.formation-match) { border-color: #78acba; }
+  .formation-rack .socket { height: 61px; }
+  .formation-rack .seated { cursor: default; min-width: 0; overflow: hidden; }
+  .formation-rack .seated[aria-description] { cursor: pointer; }
+  .formation-rack .socket.formation-drop {
+    border-color: #fad182; background: #5c5139; box-shadow: inset 0 0 0 2px #e9c67544;
+  }
+  .formation-hint { margin: 7px 2px 0; color: #e3d4ba; font-size: .875rem; line-height: 1.25; }
+  .formation-die-tag .chips { flex-wrap: nowrap; }
+  .formation-die-tag small { display: block; text-align: center; }
+  [data-orden] .intents:empty { display: none; }
+  @media (max-width: 500px) {
+    .formation-rack .socket { height: 49px; }
+    .formation-die-tag .chip, .formation-intents .chip { font-size: .7rem; }
+    .formation-hint { font-size: .76rem; }
+  }
+  @media (max-height: 580px) {
+    .formation-rack .socket { height: 43px; }
+    .formation-intents .intent { min-height: 23px; }
+  }
+}

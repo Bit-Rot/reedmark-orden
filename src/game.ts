@@ -3,7 +3,8 @@ import { BOSS_IDS, CAMPAIGN_FIGHTS, EVENTS, nextEncounter, nextEvent } from './c
 import { BOSS_TURNS, CENTER, RADIUS, TILE_TYPES, bossDue, createCampaign, cycleAt, distance, frontier, revealTreasureWave } from './campaign-map.ts';
 import type { EventChoice } from './campaign-content.ts';
 import { addKeywordToFace } from './data/runtime.ts';
-import { SEQUENCE_KEYWORDS, SLOTS, matchMultiplier } from './model.ts';
+import { MATCHED_BLOCK, positionFace } from './formation.ts';
+import { FORMATION_SIZE, SEQUENCE_KEYWORDS, SLOTS, isOrden, matchMultiplier } from './model.ts';
 import { afterRelicFace, claimTurnRelic, commitRelics, compassTarget, endRelicTurn, relicPips, relicsOnHpDamage, startRelicTurn } from './relics.ts';
 import type { Combat, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, Intent, Offer, Part, Rarity, Roll, Room, Slot, State, Target, Variant } from './model.ts';
 
@@ -11,11 +12,13 @@ import type { Combat, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, In
 export const BLANK_FACE: Face = { target: 'none', parts: [{ kind: 'blank', value: 0 }], ...(BLANK_IMAGE ? { image: BLANK_IMAGE } : {}) };
 const BLANK = BLANK_FACE;
 export const BASE_REROLLS = 3;
+const ORDEN_ATTACK_BONUS = [0, 2, 5] as const;
 const SHOP_ROOM = ROOMS.findIndex(room => room.type === 'shop');
 const encounterIndex = (room: number) => room > SHOP_ROOM ? room - 1 : room;
-const DISCOVERIES = Object.keys(DICE).filter(id =>
-  !CHARACTERS.some(hero => hero.starterRelic && hero.starterDice.includes(id))
-  || CHARACTERS.some(hero => !hero.starterRelic && hero.starterDice.includes(id)));
+const DISCOVERIES = Object.keys(DICE).filter(id => {
+  const heroes = CHARACTERS.filter(hero => hero.starterDice.includes(id));
+  return !heroes.length || heroes.some(hero => hero.id !== 'orden' && !hero.starterRelic);
+});
 
 export const starterRelicFor = (state: Pick<State, 'character'>) =>
   CHARACTERS.find(hero => hero.id === state.character)?.starterRelic;
@@ -152,10 +155,24 @@ export function isSave(data: unknown, variant: Variant): data is State {
           && (face.upgrades === undefined || Array.isArray(face.upgrades))))
       && Array.isArray(save.offers)
       && (save.phase !== 'battle' || (save.combat?.rolls.length === 5 && save.combat.intents.length === 5
-        && save.combat.rolls.every(roll => save.dice.some(die => die.id === roll.dieId) && SLOTS.includes(roll.slot))));
+        && save.combat.rolls.every(roll => save.dice.some(die => die.id === roll.dieId) && SLOTS.includes(roll.slot))
+        && (!isOrden(save) || validFormation(save.combat))));
   } catch {
     return false;
   }
+}
+
+function validFormation(combat: Combat): boolean {
+  const row = combat.formation;
+  if (!Array.isArray(row) || row.length !== FORMATION_SIZE || combat.phase !== 'roll') return false;
+  const placed = new Set<string>();
+  for (const slot of row) {
+    if (slot === null) continue;
+    if (placed.has(slot.dieId) || !combat.rolls.some(roll => roll.dieId === slot.dieId)
+      || (slot.targetId !== undefined && !combat.enemies.some(enemy => enemy.id === slot.targetId))) return false;
+    placed.add(slot.dieId);
+  }
+  return combat.rolls.every(roll => !roll.used && roll.held === placed.has(roll.dieId));
 }
 
 function validCampaignSave(state: State): boolean {
@@ -241,6 +258,7 @@ function startTurn(state: State, room: Encounter, combat: Combat): void {
   delete combat.sequence;
   combat.phase = 'roll';
   combat.rerolls = BASE_REROLLS;
+  if (isOrden(state)) combat.formation = Array.from({ length: FORMATION_SIZE }, () => null);
   combat.guard = combat.ward;
   combat.ward = 0;
   startRelicTurn(state, combat);
@@ -248,12 +266,13 @@ function startTurn(state: State, room: Encounter, combat: Combat): void {
   const dice = room.phaseTwo && boss.hp <= boss.maxHp / 2 ? room.phaseTwo : room.dice;
   let enemySeed = step((state.seed ^ Math.imul(battleNumber(state), 0x5bd1e995) ^ Math.imul(combat.turn, 0x3a005a03)) >>> 0);
   const survivor = combat.enemies.find(enemy => enemy.hp > 0)!;
+  const attackBonus = isOrden(state) && state.map ? ORDEN_ATTACK_BONUS[cycleAt(state.map.turn)] : 0;
   combat.intents = dice.map(die => {
     enemySeed = step(enemySeed);
     const owner = combat.enemies[die.owner];
     if (owner.hp <= 0) return { owner: survivor.id, move: 'wait', value: 0 };
     const [move, value] = die.faces[Math.floor(enemySeed / 4294967296 * 6)];
-    return { owner: owner.id, move, value };
+    return { owner: owner.id, move, value: value + (move === 'hit' ? attackBonus : 0) };
   });
   combat.rolls = drawDice(state, combat).map(dieId => ({
     dieId, slot: SLOTS[pick(state, 6, 'combatRng')], held: false, used: false, boost: 0, salvaged: false,
@@ -438,7 +457,7 @@ export function effectiveParts(face: Face, boost: number): readonly Part[] {
 export function setHold(state: State, dieId: string, held: boolean): boolean {
   const combat = state.combat;
   const roll = combat?.rolls.find(r => dieId === r.dieId);
-  if (state.phase !== 'battle' || combat?.phase !== 'roll' || !roll || roll.held === held) return false;
+  if (isOrden(state) || state.phase !== 'battle' || combat?.phase !== 'roll' || !roll || roll.held === held) return false;
   roll.held = held;
   return true;
 }
@@ -467,19 +486,50 @@ export function reroll(state: State): boolean {
   return true;
 }
 
+export function canPlaceDie(state: State, dieId: string, index: number): boolean {
+  const combat = state.combat;
+  return isOrden(state) && state.phase === 'battle' && combat?.phase === 'roll' && combat.formation?.[index] === null
+    && combat.rolls.some(roll => roll.dieId === dieId && !roll.held && !roll.used);
+}
+
+export function placeDie(state: State, dieId: string, index: number): boolean {
+  if (!canPlaceDie(state, dieId, index)) return false;
+  const combat = state.combat!;
+  const roll = combat.rolls.find(candidate => candidate.dieId === dieId)!;
+  const enemy = rollFace(state, roll).target === 'enemy' ? combat.enemies.find(enemy => enemy.hp > 0) : undefined;
+  roll.held = true;
+  combat.formation![index] = { dieId, ...(enemy ? { targetId: enemy.id } : {}) };
+  return true;
+}
+
+export function aimPlacedDie(state: State, dieId: string, targetId: string): boolean {
+  const combat = state.combat;
+  const placement = combat?.formation?.find(slot => slot?.dieId === dieId);
+  if (state.phase !== 'battle' || combat?.phase !== 'roll' || !placement
+    || !combat.enemies.some(enemy => enemy.id === targetId && enemy.hp > 0)) return false;
+  const roll = combat.rolls.find(candidate => candidate.dieId === dieId)!;
+  if (rollFace(state, roll).target !== 'enemy') return false;
+  placement.targetId = targetId;
+  return true;
+}
+
+function lockRoll(state: State, combat: Combat, rolls: Roll[]): void {
+  if (combat.relicTurn) commitRelics(state, rolls.map(roll => ({ roll, face: rollFace(state, roll) })));
+  combat.phase = 'play';
+  for (const roll of rolls) roll.held = true;
+}
+
 export function commitRoll(state: State): boolean {
   const combat = state.combat;
-  if (state.phase !== 'battle' || combat?.phase !== 'roll') return false;
-  if (combat.relicTurn) commitRelics(state, combat.rolls.map(roll => ({ roll, face: rollFace(state, roll) })));
-  combat.phase = 'play';
-  for (const roll of combat.rolls) roll.held = true;
+  if (isOrden(state) || state.phase !== 'battle' || combat?.phase !== 'roll') return false;
+  lockRoll(state, combat, combat.rolls);
   return true;
 }
 
 export function canPlay(state: State, dieId: string, target: Target): boolean {
   const combat = state.combat;
   const roll = combat?.rolls.find(r => r.dieId === dieId);
-  if (state.phase !== 'battle' || !combat || combat.phase !== 'play' || !roll || roll.used) return false;
+  if (isOrden(state) || state.phase !== 'battle' || !combat || combat.phase !== 'play' || !roll || roll.used) return false;
   const face = rollFace(state, roll);
   if (face.target === 'none' || face.target !== target.kind) return false;
   if (target.kind === 'all') return combat.enemies.some(enemy => enemy.hp > 0);
@@ -491,11 +541,10 @@ export function canPlay(state: State, dieId: string, target: Target): boolean {
   return true;
 }
 
-function applyFace(state: State, roll: Roll, target: Target): void {
+function applyFace(state: State, roll: Roll, target: Target, face = rollFace(state, roll), times = 1): void {
   const combat = state.combat!;
   const enemy = combat.enemies.find(e => target.kind === 'enemy' && e.id === target.id);
   const die = combat.rolls.find(r => target.kind === 'die' && r.dieId === target.id);
-  const face = rollFace(state, roll);
   roll.used = true;
   const unmultiplied = effectiveParts(face, roll.boost);
   const primaryPips = unmultiplied[0].value;
@@ -503,7 +552,13 @@ function applyFace(state: State, roll: Roll, target: Target): void {
   const parts = multiplier === 1 ? unmultiplied
     : unmultiplied.map(part => PIPS.includes(part.kind) ? { ...part, value: part.value * multiplier } : part);
   const guarded = combat.relicTurn ? combat.enemies.filter(enemy => enemy.guard > 0) : [];
-  const burned = target.kind === 'all' ? applyToAll(state, roll, parts) : applyParts(state, roll, parts, enemy, die);
+  let burned = false;
+  for (let repeat = 0; repeat < times; repeat++) {
+    const aimed = enemy && enemy.hp <= 0 ? combat.enemies.find(candidate => candidate.hp > 0) : enemy;
+    // Repeat the payload. Growth, exhaust, relic triggers and sequence history count the die once.
+    const applied = target.kind === 'all' ? applyToAll(state, roll, parts) : applyParts(state, roll, parts, aimed, die);
+    burned ||= applied;
+  }
   if (parts.some(part => part.kind === 'clearBurn')) combat.burn = 0;
   const frenzy = combat.frenzy;
   if (frenzy) {
@@ -629,10 +684,66 @@ function damagePlayer(state: State, combat: Combat, damage: number, firstHit: bo
   return true;
 }
 
+interface ResolvedSlot {
+  face: Face;
+  boost: number;
+  repeat: boolean;
+  block: number;
+}
+
+function resolveFormation(state: State, combat: Combat): (ResolvedSlot | null)[] {
+  const placements = combat.formation!;
+  const byId = new Map(combat.rolls.map(roll => [roll.dieId, roll]));
+  const rolls = placements.map(slot => slot ? byId.get(slot.dieId)! : null);
+  lockRoll(state, combat, rolls.filter(roll => roll !== null));
+  const row = rolls.map(roll => roll ? rollFace(state, roll) : null);
+  const threats = intentValues(combat);
+  return rolls.map((roll, index) => {
+    if (!roll) return null;
+    const threatening = threats[index];
+    const face = positionFace(rollFace(state, roll), row, index, !!threatening?.active && threatening.move === 'hit');
+    const repeat = row[index - 1]?.parts.some(part => part.kind === 'haste') ?? false;
+    const boost = roll.boost;
+    const before = combat.guard;
+    const targetId = placements[index]?.targetId;
+    const enemy = combat.enemies.find(candidate => candidate.id === targetId && candidate.hp > 0)
+      ?? combat.enemies.find(candidate => candidate.hp > 0);
+    if (face.target !== 'none' && enemy && face.target !== 'die') {
+      applyFace(state, roll, { kind: face.target, id: enemy.id }, face, repeat ? 2 : 1);
+    }
+    const block = face.parts.some(part => part.kind === 'guard' && part.value > 0) ? combat.guard - before : 0;
+    return { face, boost, repeat: repeat && face.target !== 'none', block };
+  });
+}
+
+function matchedBlock(intent: Intent & { active: boolean }, slot: ResolvedSlot | null | undefined): number {
+  return slot?.block && intent.active && intent.move === 'hit' ? Math.min(MATCHED_BLOCK, intent.value) : 0;
+}
+
+/** Project the currently committed row without touching the run or consuming a reroll. */
+export function formationPreview(state: State) {
+  if (state.phase !== 'battle' || !state.combat?.formation) return null;
+  const combat = structuredClone(state.combat);
+  const forecast = { ...state, combat };
+  const slots = resolveFormation(forecast, combat);
+  const aligned = intentValues(combat).map((intent, index) => matchedBlock(intent, slots[index]));
+  const damage = combat.enemies.some(enemy => enemy.hp > 0)
+    ? Math.max(0, incoming(combat) + (combat.burn ?? 0) - combat.guard - aligned.reduce((sum, value) => sum + value, 0))
+    : 0;
+  return { slots, aligned, guard: combat.guard, damage, enemies: combat.enemies, playerHp: forecast.hp };
+}
+
 export function endTurn(state: State): boolean {
   const combat = state.combat;
   const room = currentRoom(state);
-  if (state.phase !== 'battle' || combat?.phase !== 'play' || room.type !== 'battle') return false;
+  if (state.phase !== 'battle' || !combat || room.type !== 'battle') return false;
+  const ordered = isOrden(state);
+  if (combat.phase !== (ordered ? 'roll' : 'play')) return false;
+  const row = ordered ? resolveFormation(state, combat) : undefined;
+  if (ordered && combat.enemies.every(enemy => enemy.hp <= 0)) {
+    finishFight(state);
+    return true;
+  }
   endRelicTurn(state, combat);
   const burn = combat.burn ?? 0;
   if (burn > 0) {
@@ -642,11 +753,11 @@ export function endTurn(state: State): boolean {
   }
   for (const enemy of combat.enemies) enemy.guard = 0;
   let hitByEnemy = false;
-  for (const intent of intentValues(combat)) {
+  for (const [index, intent] of intentValues(combat).entries()) {
     if (!intent.active) continue;
     const enemy = combat.enemies.find(e => e.id === intent.owner)!;
     if (intent.move === 'hit') {
-      if (damagePlayer(state, combat, intent.value, !hitByEnemy)) return true;
+      if (damagePlayer(state, combat, intent.value - matchedBlock(intent, row?.[index]), !hitByEnemy)) return true;
       hitByEnemy ||= intent.value > 0;
     } else if (intent.move === 'guard') {
       enemy.guard += intent.value;

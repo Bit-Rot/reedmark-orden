@@ -16,7 +16,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run dev',
+    command: 'npm run dev:fixed',
     url: `http://localhost:${port}`,
     reuseExistingServer: true,
     timeout: 20_000,

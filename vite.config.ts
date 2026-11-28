@@ -4,18 +4,20 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => {
   const variant = mode === 'pool' ? 'pool' : 'fixed';
-  const outDir = `dist/${variant}`;
+  const orden = mode === 'orden';
+  const withEditor = variant === 'fixed' && !orden;
+  const outDir = `dist/${orden ? 'orden' : variant}`;
   // The design-data editor ships with the fixed build only.
   const input: Record<string, string> = { main: resolve(import.meta.dirname, 'index.html') };
-  if (variant === 'fixed') input.editor = resolve(import.meta.dirname, 'editor/index.html');
+  if (withEditor) input.editor = resolve(import.meta.dirname, 'editor/index.html');
   return {
     base: './',
-    define: { __VARIANT__: JSON.stringify(variant) },
+    define: { __VARIANT__: JSON.stringify(variant), __ORDEN__: JSON.stringify(orden) },
     build: {
       outDir,
       rollupOptions: { input },
     },
-    plugins: variant === 'fixed' ? [{
+    plugins: withEditor ? [{
       name: 'publish-data',
       // Publish data/*.json next to the site so the editor can fall back to the deployed copy.
       closeBundle() {

@@ -72,6 +72,34 @@ export const EFFECTS: Record<EffectKey, { name: string; color: string; symbol: s
     name: 'Clear Self Burn', color: '#a85529', symbol: '♨',
     description: 'Deal 1 extra damage per Burn on you, then clear all your Burn.',
   },
+  haste: {
+    name: 'Haste', color: '#91601e', symbol: '>>',
+    description: 'The die in the slot immediately to the right resolves twice. An empty or blank slot stops Haste.',
+  },
+  brace: {
+    name: 'Brace', color: '#356b9a', symbol: '<>',
+    description: 'Give each adjacent die +X to its Block. Brace works on either side, and two Braces can support the same die.',
+  },
+  neighborPair: {
+    name: 'Pair', color: '#655d82', symbol: '=',
+    description: 'Gain +X to your main effect if either neighbor has the same primary effect type. This bonus applies once.',
+  },
+  anchor: {
+    name: 'Anchor', color: '#806345', symbol: '⊣',
+    description: 'Gain +X to your main effect in slot 1 or 5.',
+  },
+  centered: {
+    name: 'Center', color: '#806345', symbol: '⊙',
+    description: 'Gain +X to your main effect in slot 3.',
+  },
+  flank: {
+    name: 'Flank', color: '#655d82', symbol: '⋈',
+    description: 'Gain +X to your main effect when your two neighbors are a Damage die and a Block die.',
+  },
+  intercept: {
+    name: 'Intercept', color: '#356b9a', symbol: '⛨',
+    description: 'Gain +X Block when a living enemy attacks in this slot. Also benefits from the normal matching-slot Block bonus.',
+  },
   afterExhaust: {
     name: 'After Exhaust', color: '#806345', symbol: '◌',
     description: 'Add X to the damage or Block shown if you have already exhausted a face this turn.',

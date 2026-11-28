@@ -1,13 +1,18 @@
 import { bossDue, distance, frontier, visibleTile } from '../src/campaign-map.ts';
 import type { VisibleTile } from '../src/campaign-map.ts';
 import { DICE, RELICS } from '../src/content.ts';
-import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, incoming,
+import { actionPreview, advance, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, effectiveParts, endTurn, eventChoiceFor, explore, faceFor, facesFor, formationPreview, incoming, placeDie,
   offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, upgradeTargets } from '../src/game.ts';
-import type { Face, Slot, State, Target } from '../src/model.ts';
+import { isOrden } from '../src/model.ts';
+import type { Face, Part, Roll, Slot, State, Target } from '../src/model.ts';
+
+const POSITION_WEIGHTS: Partial<Record<Part['kind'], number>> = {
+  haste: 2.3, brace: 1.1, neighborPair: 1.3, anchor: 1.6, centered: 1.2, flank: 1.5, intercept: 1.3,
+};
 
 function weight(face: Face): number {
-  return face.parts.reduce((sum, part) => sum + part.value * (part.count ?? 1)
-    * (part.kind === 'hit' ? 1 : part.kind === 'guard' ? .90 : part.kind === 'seep' ? 1.4 : part.kind === 'ward' ? .8 : .96),
+  return face.parts.reduce((sum, part) => sum + (POSITION_WEIGHTS[part.kind] ?? part.value * (part.count ?? 1)
+    * (part.kind === 'hit' ? 1 : part.kind === 'guard' ? .90 : part.kind === 'seep' ? 1.4 : part.kind === 'ward' ? .8 : .96)),
   (face.salvage ?? 0) * .35);
 }
 const strength = (faces: Face[]) => faces.reduce((sum, face) => sum + weight(face), 0) / faces.length;
@@ -17,6 +22,7 @@ export type Command =
   | { action: 'reroll' | 'commit' | 'end' | 'skip' | 'boss' }
   | { action: 'explore'; id: string }
   | { action: 'hold'; id: string }
+  | { action: 'place'; id: string; position: number }
   | { action: 'play'; id: string; target: Target }
   | { action: 'take'; index: number; id?: string; slot?: Slot };
 
@@ -109,7 +115,72 @@ export function takeReward(s: State, commands?: Command[]): void {
   }
 }
 
+function bestFormation(state: State): { id: string; position: number }[] {
+  const combat = state.combat!;
+  const scratch: State = { ...state, combat: structuredClone(combat) };
+  const positions = combat.formation!.flatMap((slot, index) => slot ? [] : [index]);
+  let best: ReturnType<typeof bestFormation> = [];
+  let bestScore = -Infinity;
+  const plan: typeof best = [];
+  function fill(remaining: Roll[]): void {
+    if (!remaining.length) {
+      const next = formationPreview(scratch)!;
+      const progress = next.enemies.reduce((sum, enemy, index) => {
+        const before = combat.enemies[index];
+        return sum + before.hp - enemy.hp + .45 * (before.guard - enemy.guard)
+          + 1.25 * (enemy.burn ?? 0) * Number(enemy.hp > 0) + (before.hp > 0 && enemy.hp === 0 ? 4 : 0);
+      }, 0);
+      const score = progress + next.playerHp - state.hp - next.damage * (state.hp < 15 ? 4 : 2.7);
+      if (score > bestScore) {
+        bestScore = score;
+        best = [...plan];
+      }
+      return;
+    }
+    const position = positions[plan.length];
+    for (const roll of remaining) {
+      const id = roll.dieId;
+      placeDie(scratch, id, position);
+      plan.push({ id, position });
+      fill(remaining.filter(other => other !== roll));
+      plan.pop();
+      scratch.combat!.formation![position] = null;
+      roll.held = false;
+    }
+  }
+  fill(scratch.combat!.rolls.filter(roll => !roll.held));
+  return best;
+}
+
+function actOrden(state: State, commands?: Command[]): void {
+  const combat = state.combat!;
+  const place = ({ id, position }: { id: string; position: number }) => {
+    if (placeDie(state, id, position)) commands?.push({ action: 'place', id, position });
+  };
+  let plan = bestFormation(state);
+  while (combat.rerolls && plan.length) {
+    const min = combat.rerolls === 1 ? 3.1 : 4;
+    for (const entry of plan) {
+      const roll = combat.rolls.find(candidate => candidate.dieId === entry.id)!;
+      const face = rollFace(state, roll);
+      const block = face.parts[0].kind === 'guard';
+      if (weight(face) >= min && (!block || combat.intents[entry.position]?.move === 'hit')) place(entry);
+    }
+    if (!reroll(state)) break;
+    commands?.push({ action: 'reroll' });
+    if (state.phase !== 'battle') return;
+    plan = bestFormation(state);
+  }
+  plan.forEach(place);
+  endTurn(state);
+  commands?.push({ action: 'end' });
+}
+
 export function act(s: State, commands?: Command[]): void {
+  if (isOrden(s)) {
+    actOrden(s, commands);
+    return;
+  }
   const c = s.combat!;
   const attempts = c.rerolls;
   for (let attempt = 0; attempt < attempts; attempt++) {
