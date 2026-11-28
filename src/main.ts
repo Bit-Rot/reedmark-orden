@@ -188,7 +188,7 @@ function worldLayer(): HTMLElement {
     ),
   ));
   world.append(self);
-  const intents = ordered ? [] : intentValues(combat);
+  const intents = intentValues(combat);
   for (const enemy of combat.enemies) {
     if (enemy.hp <= 0) continue;
     const name = combatEnemyName(enemy);
@@ -198,12 +198,20 @@ function worldLayer(): HTMLElement {
     target.dataset.targetId = enemy.id;
     target.dataset.focus = enemy.id;
     const enemyIntents = element('span', 'intents');
-    for (const intent of intents.filter(intent => intent.owner === enemy.id)) {
-      const value = intent.move === 'wait' ? '' : '' + intent.value;
-      const token = intent.move === 'wait' ? '·' : effectChip(moveIcons[intent.move], value);
-      const pip = element('span', `intent intent--${intent.move}`, token);
-      pip.title = intent.move === 'wait' ? 'Wait' : `${value} ${moveNames[intent.move]}`;
+    const telegraphs: string[] = [];
+    for (const [index, intent] of intents.entries()) {
+      if (intent.owner !== enemy.id || (ordered && intent.move === 'wait')) continue;
+      const token = intent.move === 'wait' ? '·' : effectChip(moveIcons[intent.move], intent.value);
+      const number = ordered ? element('span', 'actor-intent-slot', String(index + 1)) : null;
+      const pip = element('span', `intent intent--${intent.move}`, number, token);
+      const label = intent.move === 'wait' ? 'Wait' : `${intent.value} ${moveNames[intent.move]}`;
+      pip.title = ordered ? `Slot ${index + 1}, ${label}` : label;
+      telegraphs.push(pip.title);
       enemyIntents.append(pip);
+    }
+    if (ordered) {
+      enemyIntents.setAttribute('aria-hidden', 'true');
+      if (telegraphs.length) target.setAttribute('aria-description', telegraphs.join('. '));
     }
     target.append(enemyIntents, element('span', 'actor-caption',
       element('strong', '', name),
@@ -310,7 +318,7 @@ function ordenTray(combat: NonNullable<State['combat']>): HTMLElement {
   resolve.disabled = rolling;
   const panel = element('div', 'combat-tray formation-tray',
     element('div', 'tray-controls', readout, element('div', 'commands', re, resolve)),
-    opposing, rack, hint);
+    element('p', 'formation-intent-label', 'Enemy actions'), opposing, rack, hint);
   panel.setAttribute('aria-busy', String(rolling));
   return panel;
 }

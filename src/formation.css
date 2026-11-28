@@ -1,5 +1,8 @@
 @layer game {
   .formation-tray { width: min(510px, calc(100vw - 24px)); }
+  .formation-intent-label {
+    margin: 0 2px 4px; color: #e3d4ba; font-size: .75rem; line-height: 1.15;
+  }
   .formation-intents { margin-bottom: 4px; }
   .formation-intents .intent {
     position: relative; justify-content: flex-end; gap: 4px; padding-right: 5px;
@@ -22,8 +25,24 @@
   .formation-die-tag .chips { flex-wrap: nowrap; }
   .formation-die-tag small { display: block; text-align: center; }
   [data-orden] .intents:empty { display: none; }
+  [data-orden] .actor-target .intent {
+    gap: 4px; padding: 3px 5px; border-color: #c0a883; background: #17252b;
+  }
+  [data-orden] .actor-target .intent--hit {
+    border-color: #eea48e; background: #43261f;
+  }
+  [data-orden] .actor-target .intent--hit .chip { color: #ffcfbd; }
+  .actor-intent-slot {
+    padding-right: 4px; border-right: 1px solid #eed0a766; color: #ffe0ac; font-variant-numeric: tabular-nums;
+  }
   @media (max-width: 500px) {
     .formation-rack .socket { height: 49px; }
+    [data-orden] .actor-target .intents {
+      width: max-content; max-width: 92px; flex-wrap: wrap; justify-content: center;
+    }
+    [data-orden] .actor-target .intent { gap: 2px; padding: 2px 3px; }
+    [data-orden] .actor-target .intent .chip { font-size: .68rem; }
+    .actor-intent-slot { padding-right: 2px; }
     .formation-die-tag .chip, .formation-intents .chip { font-size: .7rem; }
     .formation-hint { font-size: .76rem; }
   }

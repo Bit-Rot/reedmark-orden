@@ -8,7 +8,7 @@ Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Ro
 
 - Drag a rolled die to any open slot. The drop locks both its face and its slot. Reroll changes the dice still on the battlefield. With a keyboard, focus a loose die and press **1–5**.
 - Choose an enemy after placing an attack. Select the committed die again to change its target. Untargeted attacks start with the first living enemy, and attacks aimed at a defeated enemy fall back to a living one.
-- **Resolve** plays the committed row from slot 1 to 5. Empty slots are skipped and dice left on the battlefield are unused. Enemy actions then resolve in their displayed order.
+- **Resolve** plays the committed row from slot 1 to 5. Empty slots are skipped and dice left on the battlefield are unused. Enemy actions then resolve in their displayed order. Their slot numbers appear both above each enemy and in the Enemy actions row.
 - Block goes into the usual shared pool. If a die makes Block directly across from an enemy attack, it also absorbs up to 2 extra damage from that attack. The slot preview shows this bonus separately. Enemy Damage faces deal +2 in cycle 2 and +5 in cycle 3.
 
 ## Orden’s dice

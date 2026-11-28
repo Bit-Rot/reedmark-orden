@@ -36,6 +36,12 @@ async function loadBattle(page: Page) {
 
 test('drag locks arbitrary slots, click does not place, aim and reroll preserve placement', async ({ page }) => {
   await loadBattle(page);
+  const attacker = page.locator('[data-actor="gnat-a"]');
+  await expect(attacker).toHaveAccessibleDescription('Slot 2, 8 Damage');
+  await expect(attacker.locator('.intent--hit .actor-intent-slot')).toHaveText('2');
+  await expect(attacker.locator('.intent--hit .chip--hit')).toHaveText('8');
+  await expect(page.getByText('Enemy actions', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Slot 2, Mire Gnat 1 · 8 Damage' })).toBeVisible();
   await die(page, 'd0').click();
   await expect(die(page, 'd0')).toHaveAttribute('data-world-die', 'd0');
   await mouseDrag(page, die(page, 'd0'), slot(page, 4));
@@ -72,6 +78,12 @@ test('tap leaves a die loose and a touch drag seats it on a narrow phone', async
   try {
     const page = await context.newPage();
     await loadBattle(page);
+    const attack = page.locator('[data-actor="gnat-a"] .intent--hit');
+    await expect(attack).toBeVisible();
+    const badge = (await attack.boundingBox())!;
+    const enemy = (await page.locator('[data-actor="gnat-a"] .actor-caption').boundingBox())!;
+    expect(badge.y + badge.height).toBeLessThan(enemy.y);
+    expect(badge.x + badge.width).toBeLessThanOrEqual(320);
     const source = die(page, 'd2');
     await source.tap();
     await expect(source).toHaveAttribute('data-world-die', 'd2');
