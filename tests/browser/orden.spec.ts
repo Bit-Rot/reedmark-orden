@@ -4,6 +4,7 @@ import { newLinearRun } from '../../src/game.ts';
 
 const slot = (page: Page, index: number) => page.locator(`[data-socket="${index}"]`);
 const die = (page: Page, id: string) => page.locator(`button[data-die="${id}"]`);
+const actor = (page: Page, id: string) => page.locator(`[data-actor="${id}"]`);
 
 async function center(locator: Locator) {
   const box = await locator.boundingBox();
@@ -24,8 +25,10 @@ async function loadBattle(page: Page) {
   const state = newLinearRun('fixed', 231, 'orden');
   const combat = state.combat!;
   const owner = combat.enemies[0].id;
-  combat.intents = combat.intents.map((intent, index) =>
-    index === 1 ? { owner, move: 'hit', value: 8 } : { ...intent, move: 'wait', value: 0 });
+  combat.intents = combat.intents.map(intent => ({ owner: intent.owner, move: 'wait', value: 0 }));
+  combat.intents[1] = { owner, move: 'hit', value: 8 };
+  combat.intents[2] = { owner, move: 'wait', value: 0, hazard: { kind: 'lock', value: 0, position: 1 } };
+  combat.intents[3] = { owner, move: 'wait', value: 0, hazard: { kind: 'pain', value: 2, dieId: 'd4', faces: [] } };
   for (const roll of combat.rolls) roll.slot = 'left';
   await page.addInitScript(save => {
     if (!localStorage.getItem('reedmark:orden:v1')) localStorage.setItem('reedmark:orden:v1', JSON.stringify(save));
@@ -34,62 +37,85 @@ async function loadBattle(page: Page) {
   await expect(page.locator('[data-world-die]')).toHaveCount(5);
 }
 
-test('drag locks arbitrary slots, click does not place, aim and reroll preserve placement', async ({ page }) => {
+test('dice rearrange before Commit, then a tapped or dragged die plays against an enemy', async ({ page }) => {
   await loadBattle(page);
-  const attacker = page.locator('[data-actor="gnat-a"]');
-  await expect(attacker).toHaveAccessibleDescription('Slot 2, 8 Damage');
-  await expect(attacker.locator('.intent--hit .actor-intent-slot')).toHaveText('2');
+  const attacker = actor(page, 'gnat-a');
+  await expect(attacker).toHaveAccessibleDescription(/8 Damage.*slot 2/i);
   await expect(attacker.locator('.intent--hit .chip--hit')).toHaveText('8');
-  await expect(page.getByText('Enemy actions', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Slot 2, Mire Gnat 1 · 8 Damage' })).toBeVisible();
-  await die(page, 'd0').click();
-  await expect(die(page, 'd0')).toHaveAttribute('data-world-die', 'd0');
-  await mouseDrag(page, die(page, 'd0'), slot(page, 4));
-  await expect(slot(page, 4).locator(die(page, 'd0'))).toHaveAccessibleName(/4 Damage/);
-  await page.locator('[data-actor="gnat-b"]').click();
-  await expect(slot(page, 4).locator(die(page, 'd0'))).toHaveAccessibleName(/aiming at Mire Gnat/);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('reedmark:orden:v1')!).combat.formation[4].targetId)).toBe('gnat-b');
+  await expect(attacker.locator('.intent--hit .actor-hazard-target')).toHaveCount(0);
+  await expect(attacker.locator('.intent--hazard .actor-hazard-target')).toHaveText(['S2', 'D5']);
+  await expect(slot(page, 1).locator('.hazard-chip')).toBeVisible();
+  await expect(page.getByText('Enemy actions', { exact: true })).toHaveCount(0);
 
-  await mouseDrag(page, die(page, 'd2'), slot(page, 4));
-  await expect(die(page, 'd2')).toHaveAttribute('data-world-die', 'd2');
-  await mouseDrag(page, die(page, 'd0'), slot(page, 0));
+  await mouseDrag(page, die(page, 'd0'), slot(page, 4));
   await expect(slot(page, 4).locator(die(page, 'd0'))).toBeVisible();
+  await mouseDrag(page, die(page, 'd2'), slot(page, 0));
+  await mouseDrag(page, die(page, 'd0'), slot(page, 0));
+  await expect(slot(page, 0).locator(die(page, 'd0'))).toBeVisible();
+  await expect(slot(page, 4).locator(die(page, 'd2'))).toBeVisible();
+  await mouseDrag(page, die(page, 'd2'), page.locator('#stage'));
+  await expect(die(page, 'd2')).toHaveAttribute('data-world-die', 'd2');
+
   await die(page, 'd2').focus();
   await page.keyboard.press('2');
-  await expect(slot(page, 1).locator(die(page, 'd2'))).toHaveAccessibleName(/4 Block/);
-  await expect(page.getByRole('img', { name: /Slot 2.*2 matched Block/ })).toBeVisible();
+  await expect(slot(page, 1).locator(die(page, 'd2'))).toBeVisible();
+  await die(page, 'd1').focus();
+  await page.keyboard.press('4');
+  await expect(slot(page, 3).locator(die(page, 'd1'))).toBeVisible();
 
   for (let count = 2; count > 0; count--) await page.getByRole('button', { name: `Reroll, ${count} left` }).click();
   await expect(page.getByRole('button', { name: 'Reroll, 0 left' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Commit dice' })).toBeEnabled();
   await page.reload();
-  await expect(slot(page, 4).locator(die(page, 'd0'))).toBeVisible();
   await expect(slot(page, 1).locator(die(page, 'd2'))).toBeVisible();
-  await mouseDrag(page, die(page, 'd4'), slot(page, 3));
-  await expect(slot(page, 4).locator(die(page, 'd0'))).toBeVisible();
-  await page.getByRole('button', { name: 'Resolve turn' }).click();
+  await mouseDrag(page, die(page, 'd2'), slot(page, 4));
+  await mouseDrag(page, die(page, 'd2'), slot(page, 1));
+  await page.getByRole('button', { name: 'Commit dice' }).click();
+  await expect(page.locator('[data-world-die]')).toHaveCount(0);
+  await expect(slot(page, 1).locator(die(page, 'd2'))).toHaveAttribute('aria-disabled', 'true');
+
+  await mouseDrag(page, die(page, 'd0'), slot(page, 4));
+  await expect(slot(page, 0).locator(die(page, 'd0'))).toBeVisible();
+  await die(page, 'd0').click();
+  await expect(actor(page, 'gnat-b')).toHaveClass(/is-legal/);
+  await actor(page, 'gnat-b').click();
+  await expect(actor(page, 'gnat-b')).toHaveAccessibleName(/3 of 7 HP/);
+  await expect(slot(page, 0).locator('.is-spent')).toBeVisible();
+
+  await mouseDrag(page, die(page, 'd1'), actor(page, 'gnat-a'));
+  await expect(actor(page, 'gnat-a')).toHaveAccessibleName(/3 of 7 HP/);
+  await page.getByRole('button', { name: 'End turn' }).click();
   await expect(page.locator('[data-threat]')).toContainText('Turn 2');
   await expect(page.locator('[data-world-die]')).toHaveCount(5);
 });
 
-test('tap leaves a die loose and a touch drag seats it on a narrow phone', async ({ browser }) => {
+test('tap can hold, release, and play a die on a narrow phone', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
   });
   try {
     const page = await context.newPage();
     await loadBattle(page);
-    const attack = page.locator('[data-actor="gnat-a"] .intent--hit');
+    const attack = actor(page, 'gnat-a').locator('.intent--hit');
     await expect(attack).toBeVisible();
     const badge = (await attack.boundingBox())!;
-    const enemy = (await page.locator('[data-actor="gnat-a"] .actor-caption').boundingBox())!;
+    const enemy = (await actor(page, 'gnat-a').locator('.actor-caption').boundingBox())!;
     expect(badge.y + badge.height).toBeLessThan(enemy.y);
     expect(badge.x + badge.width).toBeLessThanOrEqual(320);
+
+    await slot(page, 1).getByRole('button', { name: /slot 2/i }).tap();
+    await expect(page.locator('.formation-hint')).toContainText(/slot 2/i);
+    await page.getByRole('group', { name: 'Dice targeted by enemy abilities' })
+      .getByRole('button', { name: /Die 5.*Pain/i }).tap();
+    await expect(page.locator('.formation-hint')).toContainText(/Die 5.*Pain/i);
+
     const source = die(page, 'd2');
     await source.tap();
+    await expect(slot(page, 0).locator(source)).toBeVisible();
+    await source.tap();
     await expect(source).toHaveAttribute('data-world-die', 'd2');
-    await expect(page.getByRole('tooltip')).toContainText('Absorbs incoming damage this turn');
     const start = await center(source);
-    const end = await center(slot(page, 1));
+    const end = await center(slot(page, 2));
     const session = await context.newCDPSession(page);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
     for (let step = 1; step <= 6; step++) {
@@ -98,7 +124,13 @@ test('tap leaves a die loose and a touch drag seats it on a narrow phone', async
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(slot(page, 1).locator(source)).toHaveAccessibleName(/4 Block/);
+    await expect(slot(page, 2).locator(source)).toHaveAccessibleName(/4 Block/);
+    await session.detach();
+    await page.getByRole('button', { name: 'Commit dice' }).tap();
+    await expect(page.getByRole('button', { name: 'End turn' })).toBeVisible();
+    await source.tap();
+    await expect(slot(page, 2).locator('.is-spent')).toBeVisible();
+    await expect(page.locator('[data-threat]')).toHaveAccessibleName(/4 Block/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await context.close();
