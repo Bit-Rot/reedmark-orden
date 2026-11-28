@@ -1,14 +1,17 @@
 import './style.css';
 import './face-ui.css';
 import './campaign.css';
+import './enemy.css';
 import './formation.css';
+import { loadEnemyArt } from './enemy-art.ts';
+import { enemyHazardBadge, enemyHazardLabel, enemyIntentBadge } from './enemy-ui.ts';
 import { EVENTS } from './campaign-content.ts';
 import { campaignScreen } from './campaign-ui.ts';
 import { cycleAt } from './campaign-map.ts';
 import { CHARACTERS, DICE, FACE_IMAGE_PATHS, ITEMS, RELICS, ROOMS } from './content.ts';
 import { actionPreview, advance, baseRerolls, canPlaceDie, canPlay, canTakeEventOffer, chooseOffer, commitRoll, currentRoom, endTurn, eventChoiceFor, explore, incoming, intentValues, isHasted, placeDie, restoreSave, unplaceDie, usesFormation,
   faceFor, facesFor, newLinearRun, newRun, offerTargets, play, previewDie, previewUpgrade, reroll, rollFace, setHold, startBoss, starterRelicFor } from './game.ts';
-import { dieHazards, hazardDescription, hazardEffect, slotHazards, slotLocked } from './hazards.ts';
+import { dieHazards, slotHazards, slotLocked } from './hazards.ts';
 import { SLOTS } from './model.ts';
 import type { Die, EnemyHazard, Face, Offer, Relic, Roll, Slot, State, Target, Variant } from './model.ts';
 import { EFFECTS, faceImageUrl, loadEffectImages, loadFaceImages } from './effects.ts';
@@ -89,8 +92,6 @@ const battleTapActions = new Set(['die', 'target', 'reroll', 'commit', 'end', 'h
 let inspection: { node: HTMLElement; anchor: HTMLElement } | null = null;
 let inspectionPress: { anchor: HTMLElement; pointer: number; x: number; y: number; timer: number; opened: boolean } | null = null;
 const tooltips = new FaceTooltips(root, () => rolling || !!drag?.started);
-const moveNames = { hit: EFFECTS.hit.name, guard: EFFECTS.guard.name, power: 'Power', wait: 'Wait' };
-const moveIcons = { hit: 'hit', guard: 'guard', power: 'boost' } as const;
 
 function save(): void {
   if (seeded || choosing) return;
@@ -176,19 +177,8 @@ function combatEnemyName(enemy: { id: string; name: string }): string {
   return matches.length > 1 ? `${enemy.name} ${matches.findIndex(candidate => candidate.id === enemy.id) + 1}` : enemy.name;
 }
 
-function hazardLabel(hazard: EnemyHazard): string {
-  return hazardDescription(hazard, 'dieId' in hazard ? dieLabel(hazard.dieId) : undefined);
-}
-
-function hazardChip(hazard: EnemyHazard): HTMLElement {
-  const count = hazard.kind === 'petrifyDice' || hazard.kind === 'corruptDice' ? hazard.faces.length : hazard.value;
-  const chip = effectChip(hazardEffect(hazard), count || '');
-  chip.classList.add('hazard-chip');
-  chip.title = hazardLabel(hazard);
-  chip.setAttribute('role', 'img');
-  chip.setAttribute('aria-label', chip.title);
-  return chip;
-}
+const hazardLabel = (hazard: EnemyHazard): string => enemyHazardLabel(hazard, dieLabel);
+const hazardChip = (hazard: EnemyHazard): HTMLElement => enemyHazardBadge(hazard, dieLabel);
 
 function hazardMarker(hazard: EnemyHazard): HTMLButtonElement {
   const target = 'dieId' in hazard ? dieLabel(hazard.dieId) : null;
@@ -218,6 +208,8 @@ function worldLayer(): HTMLElement {
   ));
   world.append(self);
   const intents = intentValues(combat);
+  const crowded = combat.enemies.filter(enemy => enemy.hp > 0).length > 2;
+  world.toggleAttribute('data-enemy-crowd', crowded);
   for (const enemy of combat.enemies) {
     if (enemy.hp <= 0) continue;
     const name = combatEnemyName(enemy);
@@ -227,23 +219,13 @@ function worldLayer(): HTMLElement {
     target.dataset.targetId = enemy.id;
     target.dataset.focus = enemy.id;
     const enemyIntents = element('span', 'intents');
-    const telegraphs: string[] = [];
-    for (const intent of intents) {
-      const hazard = ordered ? intent.hazard : undefined;
-      if (intent.owner !== enemy.id || (ordered && intent.move === 'wait' && !hazard)) continue;
-      const token = hazard ? hazardChip(hazard) : intent.move === 'wait' ? '·' : effectChip(moveIcons[intent.move], intent.value);
-      const hazardTarget = hazard && ('position' in hazard ? `S${hazard.position + 1}` : `D${dieNumber(hazard.dieId)}`);
-      const pip = element('span', `intent intent--${hazard ? 'hazard' : intent.move}`,
-        hazardTarget ? element('span', 'actor-hazard-target', hazardTarget) : null, token);
-      pip.title = hazard ? hazardLabel(hazard) : intent.move === 'wait' ? 'Wait' : `${intent.value} ${moveNames[intent.move]}`;
-      telegraphs.push(pip.title);
-      enemyIntents.append(pip);
-    }
-    if (ordered) {
-      enemyIntents.setAttribute('aria-hidden', 'true');
-      if (telegraphs.length) target.dataset.intentDescription = telegraphs.join('. ');
-    }
-    target.append(enemyIntents, element('span', 'actor-caption',
+    const badges = intents.filter(intent => intent.owner === enemy.id).map(intent => enemyIntentBadge(intent, dieNumber));
+    enemyIntents.append(...badges);
+    enemyIntents.setAttribute('aria-hidden', 'true');
+    if (badges.length) target.dataset.intentDescription = badges.map(badge => badge.title).join('. ');
+    if (!crowded) target.append(enemyIntents);
+    target.append(element('span', 'actor-caption',
+      crowded ? enemyIntents : null,
       element('strong', '', name),
       meter(enemy.hp, enemy.maxHp),
       element('span', 'enemy-hp', `${enemy.hp}/${enemy.maxHp}`,
@@ -945,8 +927,8 @@ function animateRoll(ids: string[], newTurn = false): void {
   const motion = board?.motion.matches;
   rolling = !motion && !!ids.length && stage.dataset.fallback !== 'true';
   const lead = rolling && newTurn ? 260 : 0;
-  if (lead && state.combat) board?.tossIntents(intentValues(state.combat));
   render(new Set(ids), lead);
+  if (lead && state.combat) board?.tossIntents(intentValues(state.combat).filter(intent => intent.active));
   if (rolling) {
     animTimer = window.setTimeout(() => {
       rolling = false;
@@ -1536,7 +1518,7 @@ document.addEventListener('keydown', event => {
   else { selected = null; clearDrag(); paintTargets(null); }
 });
 
-await Promise.all([loadEffectImages(), loadFaceImages(FACE_IMAGE_PATHS)]);
+await Promise.all([loadEffectImages(), loadFaceImages(FACE_IMAGE_PATHS), loadEnemyArt()]);
 board = new Battlefield(stage, positionWorld);
 save();
 if (!choosing && state.phase === 'battle' && state.combat?.phase === 'roll' && state.combat.turn === 1 && state.combat.rerolls === baseRerolls(state)) {

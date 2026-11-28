@@ -94,7 +94,7 @@ export type SlotHazardKind = 'trap' | 'lock' | 'drain' | 'petrifyOnUse' | 'corru
 export type DieHazardKind = 'petrifyDice' | 'corruptDice' | 'pain';
 
 export type HazardSpec =
-  | { kind: SlotHazardKind; value: number; targeting?: 'center' | 'edge' }
+  | { kind: SlotHazardKind; value: number; targeting?: 'center' | 'edge'; slots?: number }
   | { kind: DieHazardKind; value: number; count?: number };
 
 export type SlotHazard = { kind: SlotHazardKind; value: number; position: number };
@@ -106,6 +106,7 @@ export interface Intent {
   move: Move;
   value: number;
   hazard?: EnemyHazard;
+  hazards?: readonly EnemyHazard[];
 }
 export interface EnemyDefinition {
   id: string;

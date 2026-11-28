@@ -10,7 +10,9 @@ Orden is a positional variant of [Reedmark Fixed Five](https://github.com/Bit-Ro
 - **Commit** fills open slots with the remaining dice and locks the row. Tap a committed die to play an untargeted face or choose its target. You can also drag a targeted die onto its target. Play in any order and end the turn when ready.
 - Enemy indicators sit above the enemy that will use them. Ordinary attacks and Block affect the usual HP and Block pools. A number on an indicator identifies a particular slot threatened by an ability.
 
-## Enemy hazards
+## Enemy dice and hazards
+
+Campaign fights field two to four enemies, each with its own six-face die. Some faces combine an attack, Block, or Power with a hazard. Stronger faces can mark two slots in the same roll. Dark die faces above enemies show their rolled actions.
 
 - Slot hazards can deal damage when played into, forbid play, reduce pips, petrify the played face, or replace it with a self-damage cantrip. The enemy shows which slot it picked before you commit. Some hazards favor the middle or ends. Others pick any slot.
 - Some enemies target a die directly and can petrify or corrupt several faces or add Pain. Petrified faces are blank for the fight. Corrupted faces hurt you when rolled. A Pain face hurts you when played.

@@ -5,6 +5,26 @@ function isDieHazard(spec: HazardSpec): spec is Extract<HazardSpec, { kind: DieH
   return spec.kind === 'petrifyDice' || spec.kind === 'corruptDice' || spec.kind === 'pain';
 }
 
+/** Choose distinct slots for a single enemy face. Each target is saved on its intent. */
+export function planHazards(spec: HazardSpec, dieIds: readonly string[], pick: (length: number) => number, combat: Combat): EnemyHazard[] {
+  if (!isDieHazard(spec)) {
+    const positions = spec.targeting === 'center' ? [Math.floor(FORMATION_SIZE / 2)]
+      : spec.targeting === 'edge' ? [0, FORMATION_SIZE - 1] : Array.from({ length: FORMATION_SIZE }, (_, index) => index);
+    const targets: EnemyHazard[] = [];
+    const count = Math.min(spec.slots ?? 1, positions.length);
+    for (let i = 0; i < count; i++) {
+      const [position] = positions.splice(positions.length === 1 ? 0 : pick(positions.length), 1);
+      targets.push({ kind: spec.kind, value: spec.value, position });
+    }
+    return targets;
+  }
+  const hazard = planHazard(spec, dieIds, pick, combat);
+  return hazard ? [hazard] : [];
+}
+
+export const intentHazards = (intent: Combat['intents'][number]): readonly EnemyHazard[] =>
+  intent.hazards ?? (intent.hazard ? [intent.hazard] : []);
+
 /** Store the choice on the intent so its target survives rerolls and reloads. */
 export function planHazard(spec: HazardSpec, dieIds: readonly string[], pick: (length: number) => number, combat: Combat): EnemyHazard | undefined {
   if (!isDieHazard(spec)) {
@@ -29,11 +49,11 @@ export function planHazard(spec: HazardSpec, dieIds: readonly string[], pick: (l
 
 function activeHazards(combat: Combat): EnemyHazard[] {
   const living = new Set(combat.enemies.filter(enemy => enemy.hp > 0).map(enemy => enemy.id));
-  return combat.intents.flatMap(intent => intent.hazard && living.has(intent.owner) ? [intent.hazard] : []);
+  return combat.intents.flatMap(intent => living.has(intent.owner) ? intentHazards(intent) : []);
 }
 
 export function slotHazards(combat: Combat, index: number, face?: Face): SlotHazard[] {
-  if (index < 0 || face?.parts.some(part => part.kind === 'bypass')) return [];
+  if (index < 0 || face?.parts.some(({ kind }: { kind: string }) => kind === 'bypass')) return [];
   return activeHazards(combat).filter((hazard): hazard is SlotHazard =>
     'position' in hazard && hazard.position === index);
 }
@@ -121,7 +141,7 @@ export function hazardDescription(hazard: EnemyHazard, dieLabel = 'target die'):
     switch (hazard.kind) {
       case 'trap': return `Playing ${target} deals ${hazard.value} damage to you.`;
       case 'lock': return `${target} cannot be played this turn.`;
-      case 'drain': return `${target} loses ${hazard.value} pips.`;
+      case 'drain': return `${target} loses ${hazard.value} ${hazard.value === 1 ? 'pip' : 'pips'}.`;
       case 'petrifyOnUse': return `Playing ${target} petrifies the used face for the fight.`;
       case 'corruptOnUse': return `Playing ${target} corrupts the used face. Rolling it later deals ${hazard.value} damage to you.`;
     }

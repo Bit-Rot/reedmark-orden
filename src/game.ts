@@ -2,9 +2,10 @@ import { BLANK_IMAGE, CAMP_UPGRADES, CHARACTERS, DICE, ITEMS, RELICS, ROOMS } fr
 import { BOSS_IDS, CAMPAIGN_FIGHTS, EVENTS, nextEncounter, nextEvent } from './campaign-content.ts';
 import { BOSS_TURNS, CENTER, RADIUS, TILE_TYPES, bossDue, createCampaign, cycleAt, distance, frontier, revealTreasureWave } from './campaign-map.ts';
 import type { EventChoice } from './campaign-content.ts';
+import { rollEnemyIntents, validEnemyIntents } from './enemy-roll.ts';
 import { addKeywordToFace } from './data/runtime.ts';
 import { positionFace } from './formation.ts';
-import { applyDirectHazard, applySlotAfterUse, faceHazard, painValue, planHazard, playHazardDamage, slotHazards, slotLocked, slotPipPenalty } from './hazards.ts';
+import { applyDirectHazard, applySlotAfterUse, faceHazard, intentHazards, painValue, playHazardDamage, slotHazards, slotLocked, slotPipPenalty } from './hazards.ts';
 import { FORMATION_SIZE, SEQUENCE_KEYWORDS, SLOTS, isOrden, matchMultiplier } from './model.ts';
 import { afterRelicFace, claimTurnRelic, commitRelics, compassTarget, endRelicTurn, relicPips, relicsOnHpDamage, startRelicTurn } from './relics.ts';
 import type { Combat, CopiedFace, Die, Encounter, Enemy, Face, FaceCopyOffer, Intent, Offer, Part, Rarity, Roll, Room, Slot, State, Target, Variant } from './model.ts';
@@ -17,7 +18,6 @@ export const usesFormation = (state: Pick<State, 'variant' | 'character' | 'form
   state.variant === 'fixed' && (isOrden(state) || state.formationRules === true);
 export const baseRerolls = (state: Pick<State, 'variant' | 'character' | 'formationRules'>): number =>
   usesFormation(state) ? 2 : BASE_REROLLS;
-const ORDEN_ATTACK_BONUS = [0, 2, 5] as const;
 const SHOP_ROOM = ROOMS.findIndex(room => room.type === 'shop');
 const encounterIndex = (room: number) => room > SHOP_ROOM ? room - 1 : room;
 const DISCOVERIES = Object.keys(DICE).filter(id => {
@@ -165,7 +165,7 @@ export function isSave(data: unknown, variant: Variant): data is State {
           && SLOTS.includes(face.slot) && (!face.item || ITEMS[face.item]?.edits[face.slot])
           && (face.upgrades === undefined || Array.isArray(face.upgrades))))
       && Array.isArray(save.offers)
-      && (save.phase !== 'battle' || (save.combat?.rolls.length === 5 && save.combat.intents.length === 5
+      && (save.phase !== 'battle' || (save.combat?.rolls.length === 5 && validEnemyIntents(save.combat)
         && save.combat.rolls.every(roll => save.dice.some(die => die.id === roll.dieId) && SLOTS.includes(roll.slot))
         && (!usesFormation(save) || validFormation(save.combat))));
   } catch {
@@ -282,31 +282,10 @@ function startTurn(state: State, room: Encounter, combat: Combat): void {
   combat.guard = combat.ward;
   combat.ward = 0;
   startRelicTurn(state, combat);
-  const boss = combat.enemies[0];
-  const dice = room.phaseTwo && boss.hp <= boss.maxHp / 2 ? room.phaseTwo : room.dice;
-  let enemySeed = step((state.seed ^ Math.imul(battleNumber(state), 0x5bd1e995) ^ Math.imul(combat.turn, 0x3a005a03)) >>> 0);
-  const survivor = combat.enemies.find(enemy => enemy.hp > 0)!;
-  const attackBonus = formation && state.map ? ORDEN_ATTACK_BONUS[cycleAt(state.map.turn)] : 0;
-  let hazardSeed = step(enemySeed ^ 0xa531de97);
-  const pickHazardTarget = (length: number) => {
-    hazardSeed = step(hazardSeed);
-    return Math.floor(hazardSeed / 4294967296 * length);
-  };
-  const dieIds = formation ? state.dice.map(die => die.id) : [];
-  combat.intents = dice.map(die => {
-    enemySeed = step(enemySeed);
-    const owner = combat.enemies[die.owner];
-    if (owner.hp <= 0) return { owner: survivor.id, move: 'wait', value: 0 };
-    const [move, value, spec] = die.faces[Math.floor(enemySeed / 4294967296 * 6)];
-    if (formation && spec) {
-      const hazard = planHazard(spec, dieIds, pickHazardTarget, combat);
-      if (hazard) return { owner: owner.id, move: 'wait', value: 0, hazard };
-    }
-    return { owner: owner.id, move, value: value + (move === 'hit' ? attackBonus : 0) };
-  });
   combat.rolls = drawDice(state, combat).map(dieId => ({
     dieId, slot: SLOTS[pick(state, 6, 'combatRng')], held: false, used: false, boost: 0, salvaged: false,
   }));
+  combat.intents = rollEnemyIntents(room, combat, combat.rolls.map(roll => roll.dieId), state.seed, battleNumber(state), !!state.map);
   fireCantrips(state, combat, combat.rolls);
 }
 
@@ -836,7 +815,7 @@ export function endTurn(state: State): boolean {
     } else if (intent.move === 'power') {
       enemy.power = Math.min(2, enemy.power + intent.value);
     }
-    if (intent.hazard) applyDirectHazard(combat, intent.hazard);
+    for (const hazard of intentHazards(intent)) applyDirectHazard(combat, hazard);
   }
   for (const enemy of combat.enemies) {
     if (enemy.hp > 0 && enemy.burn) {
